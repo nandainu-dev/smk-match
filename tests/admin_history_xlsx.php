@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/app/bootstrap.php';
 
+use App\Core\AdminRepository;
 use App\Core\AdminSession;
 use App\Core\CampaignBatchRepository;
 use App\Core\CampaignRepository;
@@ -253,7 +254,7 @@ try {
 
     $routes = require SMK_MATCH_ROOT . '/routes/web.php';
     $router = $routes($config);
-    $session = new AdminSession();
+    $session = new AdminSession(new AdminRepository($database));
 
     adminHistoryXlsxResetSession();
     adminHistoryXlsxAssert($router->dispatch(adminHistoryXlsxRequest())->status === 302, 'Unauthenticated XLSX export was accepted.');

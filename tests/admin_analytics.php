@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 use App\Controllers\AdminAnalyticsController;
 use App\Core\AdminAnalyticsService;
 use App\Core\AdminCampaignRepository;
+use App\Core\AdminRepository;
 use App\Core\AdminSession;
 use App\Core\AnalyticsReadRepository;
 use App\Core\CampaignBatchRepository;
@@ -267,13 +268,15 @@ try {
     }
 
     analyticsResetSession();
-    $session = new AdminSession();
+    $session = new AdminSession(new AdminRepository($database));
     $controller = new AdminAnalyticsController($config, $session, $service);
     analyticsAssert($controller->index(new Request('GET', '/admin/analytics'))->status === 302, 'Unauthenticated analytics route was accepted.');
     $session->start(false);
-    $session->login(['admin_id' => 1, 'school_id' => $schoolA]);
+    $connection->prepare('INSERT INTO admins (school_id, name, email, password_hash, is_active, created_at, updated_at) VALUES (:school_id, :name, :email, :password_hash, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())')->execute(['school_id' => $schoolA, 'name' => 'Analytics Admin', 'email' => 'analytics@example.test', 'password_hash' => password_hash('analytics-password', PASSWORD_DEFAULT)]);
+    $session->login(['admin_id' => (int) $connection->lastInsertId(), 'school_id' => $schoolA]);
     $response = $controller->index(new Request('GET', '/admin/analytics', [], '', [], false, ['campaign_id' => [(string) $campaignA], 'school_id' => [(string) $schoolB]]));
     analyticsAssert($response->status === 200 && str_contains($response->body, 'Analitik historis'), 'Authenticated analytics route did not render.');
+    analyticsAssert(str_contains($response->body, 'name="csrf_token" value="' . $session->csrfToken() . '"'), 'Analytics logout form has no valid CSRF token.');
     foreach (['Private Participant', 'Private Origin', '08123456789', 'marketing_consent', 'visitor_uuid', 'attempt_uuid', 'raw_score', 'class_name'] as $forbidden) {
         analyticsAssert(!str_contains($response->body, $forbidden), 'Analytics view leaked private data: ' . $forbidden);
     }

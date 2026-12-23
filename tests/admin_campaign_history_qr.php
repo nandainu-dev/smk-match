@@ -187,7 +187,7 @@ try {
     $historyRepository = new AdminHistoryReadRepository($database);
     $adminRepository = new AdminCampaignRepository($database);
     $adminService = new AdminCampaignService($config, $adminRepository, $historyRepository, $campaignService);
-    $session = new AdminSession();
+    $session = new AdminSession(new AdminRepository($database));
     $controller = new AdminCampaignController($config, $session, $adminService);
 
     adminCampaignAssert(

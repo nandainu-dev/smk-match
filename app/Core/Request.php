@@ -16,6 +16,7 @@ final class Request
         private readonly array $query = [],
         private readonly array $form = [],
         private readonly array $uploads = [],
+        public readonly string $remoteAddress = '',
     ) {
     }
 
@@ -53,6 +54,7 @@ final class Request
             self::parseQuery(is_string($query) ? $query : ''),
             is_array($_POST) ? $_POST : [],
             is_array($_FILES) ? $_FILES : [],
+            is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '',
         );
     }
 

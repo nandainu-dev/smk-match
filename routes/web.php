@@ -19,6 +19,7 @@ use App\Core\AdminCampaignRepository;
 use App\Core\AdminCampaignService;
 use App\Core\AdminHistoryReadRepository;
 use App\Core\AdminHistoryXlsxExporter;
+use App\Core\AdminLoginThrottle;
 use App\Core\AnalyticsReadRepository;
 use App\Core\AdminProgramMediaRepository;
 use App\Core\AdminQuizRepository;
@@ -164,15 +165,17 @@ return static function (Config $config): Router {
         new SmartLinkRepository($database),
         new MonitorIdentityRepository($database),
     );
+    $adminSessions = new AdminSession(new AdminRepository($database));
     $adminAuth = new AdminAuthController(
         $config,
         new AdminAccessService(new AdminRepository($database)),
-        new AdminSession(),
+        $adminSessions,
+        new AdminLoginThrottle(SMK_MATCH_ROOT . '/storage/cache/admin-login'),
     );
     $adminQuizVersions = new QuizVersionRepository($database);
     $adminQuizzes = new AdminQuizController(
         $config,
-        new AdminSession(),
+        $adminSessions,
         new AdminQuizRepository($database),
         $adminQuizVersions,
         new QuizVersionService($adminQuizVersions),
@@ -182,7 +185,7 @@ return static function (Config $config): Router {
     );
     $adminProgramMedia = new AdminProgramMediaController(
         $config,
-        new AdminSession(),
+        $adminSessions,
         new ProgramPresentationMediaService(
             new AdminProgramMediaRepository($database),
             new ProgramMediaStorage(SMK_MATCH_ROOT . '/public'),
@@ -194,7 +197,7 @@ return static function (Config $config): Router {
     );
     $adminCampaigns = new AdminCampaignController(
         $config,
-        new AdminSession(),
+        $adminSessions,
         new AdminCampaignService(
             $config,
             new AdminCampaignRepository($database),
@@ -210,7 +213,7 @@ return static function (Config $config): Router {
     );
     $adminAnalytics = new AdminAnalyticsController(
         $config,
-        new AdminSession(),
+        $adminSessions,
         new AdminAnalyticsService(
             $config,
             new AdminCampaignRepository($database),

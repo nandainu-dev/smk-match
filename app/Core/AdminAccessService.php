@@ -5,6 +5,9 @@ namespace App\Core;
 
 final class AdminAccessService
 {
+    /** Hash of a discarded random value, used only to equalize response time. */
+    private const DUMMY_HASH = '$2y$10$tITxNLQobg/ofi8Q9t2amebV2Xl/rRi/fc6TNur8K7mpF4E1WuGii';
+
     public function __construct(private readonly AdminRepository $admins)
     {
     }
@@ -18,8 +21,15 @@ final class AdminAccessService
             return null;
         }
 
+        $credentials = $this->admins->findActiveCredentialsByNormalizedEmail($email);
+        if ($credentials === []) {
+            password_verify($password, self::DUMMY_HASH);
+
+            return null;
+        }
+
         $matches = [];
-        foreach ($this->admins->findActiveCredentialsByNormalizedEmail($email) as $credential) {
+        foreach ($credentials as $credential) {
             if (password_verify($password, $credential['password_hash'])) {
                 $matches[] = $credential;
             }

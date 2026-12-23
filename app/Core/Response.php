@@ -16,6 +16,12 @@ final class Response
         return new self((string) json_encode($payload, JSON_THROW_ON_ERROR), $status, ['Content-Type' => 'application/json; charset=utf-8']);
     }
 
+    /** @param array<string, string> $headers */
+    public function withHeaders(array $headers): self
+    {
+        return new self($this->body, $this->status, [...$this->headers, ...$headers]);
+    }
+
     public function send(): void
     {
         http_response_code($this->status);

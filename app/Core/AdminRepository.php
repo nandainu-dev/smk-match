@@ -43,6 +43,22 @@ final class AdminRepository
         return $credentials;
     }
 
+    /** Returns an opaque value that changes with the password, or null when the admin is not active. */
+    public function activeCredentialVersion(int $adminId, int $schoolId): ?string
+    {
+        $statement = $this->connection()->prepare(
+            'SELECT password_hash
+             FROM admins
+             WHERE id = :id
+               AND school_id = :school_id
+               AND is_active = 1'
+        );
+        $statement->execute(['id' => $adminId, 'school_id' => $schoolId]);
+        $row = $statement->fetch();
+
+        return is_array($row) ? hash('sha256', $this->nonBlankRowString($row, 'password_hash')) : null;
+    }
+
     private static function normalizeEmail(string $email): ?string
     {
         $normalized = strtolower(trim($email));

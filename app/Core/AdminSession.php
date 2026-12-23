@@ -11,6 +11,18 @@ final class AdminSession
     private const IDENTITY_KEY = 'admin_identity';
     private const CSRF_KEY = 'admin_csrf_token';
 
+    public const IDLE_SECONDS = 1800;
+    public const ABSOLUTE_SECONDS = 28800;
+
+    /** @var \Closure(): int */
+    private readonly \Closure $clock;
+
+    /** @param (\Closure(): int)|null $clock */
+    public function __construct(private readonly AdminRepository $admins, ?\Closure $clock = null)
+    {
+        $this->clock = $clock ?? static fn (): int => time();
+    }
+
     public function start(bool $isHttps): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -30,6 +42,7 @@ final class AdminSession
             'cookie_httponly' => 1,
             'cookie_secure' => $isHttps ? 1 : 0,
             'cookie_samesite' => 'Lax',
+            'gc_maxlifetime' => self::IDLE_SECONDS,
         ]);
     }
 
@@ -42,10 +55,19 @@ final class AdminSession
             throw new \InvalidArgumentException('Admin session identity must be positive.');
         }
 
+        $credentialVersion = $this->admins->activeCredentialVersion($identity['admin_id'], $identity['school_id']);
+        if ($credentialVersion === null) {
+            throw new RuntimeException('Admin account is not active.');
+        }
+
         session_regenerate_id(true);
+        $now = ($this->clock)();
         $_SESSION[self::IDENTITY_KEY] = [
             'admin_id' => $identity['admin_id'],
             'school_id' => $identity['school_id'],
+            'credential_version' => $credentialVersion,
+            'logged_in_at' => $now,
+            'last_active_at' => $now,
         ];
         unset($_SESSION[self::CSRF_KEY]);
     }
@@ -57,15 +79,36 @@ final class AdminSession
 
         $identity = $_SESSION[self::IDENTITY_KEY] ?? null;
         if (!is_array($identity)
-            || !isset($identity['admin_id'], $identity['school_id'])
+            || !isset(
+                $identity['admin_id'],
+                $identity['school_id'],
+                $identity['credential_version'],
+                $identity['logged_in_at'],
+                $identity['last_active_at'],
+            )
             || !is_int($identity['admin_id'])
             || !is_int($identity['school_id'])
+            || !is_string($identity['credential_version'])
+            || !is_int($identity['logged_in_at'])
+            || !is_int($identity['last_active_at'])
             || $identity['admin_id'] < 1
             || $identity['school_id'] < 1) {
-            unset($_SESSION[self::IDENTITY_KEY]);
-
-            return null;
+            return $this->forgetIdentity();
         }
+
+        $now = ($this->clock)();
+        if ($now - $identity['last_active_at'] >= self::IDLE_SECONDS
+            || $now - $identity['logged_in_at'] >= self::ABSOLUTE_SECONDS) {
+            return $this->forgetIdentity();
+        }
+
+        // Deactivating an admin or changing the password ends every open session.
+        $credentialVersion = $this->admins->activeCredentialVersion($identity['admin_id'], $identity['school_id']);
+        if ($credentialVersion === null || !hash_equals($credentialVersion, $identity['credential_version'])) {
+            return $this->forgetIdentity();
+        }
+
+        $_SESSION[self::IDENTITY_KEY]['last_active_at'] = $now;
 
         return [
             'admin_id' => $identity['admin_id'],
@@ -116,6 +159,13 @@ final class AdminSession
             ]);
         }
         session_destroy();
+    }
+
+    private function forgetIdentity(): null
+    {
+        unset($_SESSION[self::IDENTITY_KEY], $_SESSION[self::CSRF_KEY]);
+
+        return null;
     }
 
     private function requireActiveSession(): void

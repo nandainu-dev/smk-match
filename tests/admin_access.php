@@ -5,6 +5,7 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Controllers\AdminAuthController;
 use App\Core\AdminAccessService;
+use App\Core\AdminLoginThrottle;
 use App\Core\AdminRepository;
 use App\Core\AdminSession;
 use App\Core\Config;
@@ -76,6 +77,7 @@ adminAccessAssert(
     'Local database credentials are required.',
 );
 
+$throttleDirectory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'smk-match-admin-access-' . bin2hex(random_bytes(8));
 $adminConnection = null;
 try {
     $adminConnection = new PDO(
@@ -148,8 +150,13 @@ try {
 
     $repository = new AdminRepository($database);
     $access = new AdminAccessService($repository);
-    $session = new AdminSession();
-    $controller = new AdminAuthController(Config::load(SMK_MATCH_ROOT), $access, $session);
+    $now = 1_800_000_000;
+    $clock = static function () use (&$now): int {
+        return $now;
+    };
+    $session = new AdminSession($repository, $clock);
+    $throttle = new AdminLoginThrottle($throttleDirectory, $clock);
+    $controller = new AdminAuthController(Config::load(SMK_MATCH_ROOT), $access, $session, $throttle);
 
     $identity = $access->authenticate(' ADMIN@EXAMPLE.TEST ', 'correct-password');
     adminAccessAssert(
@@ -252,9 +259,79 @@ try {
         $registrationRoute->status === 404,
         'Public admin registration route exists.',
     );
+    adminAccessAssert(
+        ($registrationRoute->headers['X-Frame-Options'] ?? null) === 'DENY'
+            && !isset($router->dispatch(new Request('GET', '/health'))->headers['X-Frame-Options']),
+        'Frame protection is not limited to admin routes.',
+    );
+
+    $openSession = static function () use ($session, $activeAdminId, $schoolA): void {
+        resetAdminAccessSession();
+        $session->start(false);
+        $session->login(['admin_id' => $activeAdminId, 'school_id' => $schoolA]);
+    };
+
+    $openSession();
+    $now += AdminSession::IDLE_SECONDS - 1;
+    adminAccessAssert($session->identity() !== null, 'Session expired before the idle limit.');
+    $now += AdminSession::IDLE_SECONDS - 1;
+    adminAccessAssert($session->identity() !== null, 'Activity did not extend the idle limit.');
+    $now += AdminSession::IDLE_SECONDS;
+    adminAccessAssert($session->identity() === null, 'Idle session stayed valid.');
+
+    $openSession();
+    $openedAt = $now;
+    while ($now + 1200 < $openedAt + AdminSession::ABSOLUTE_SECONDS) {
+        $now += 1200;
+        adminAccessAssert($session->identity() !== null, 'Active session expired before the absolute limit.');
+    }
+    $now = $openedAt + AdminSession::ABSOLUTE_SECONDS;
+    adminAccessAssert($session->identity() === null, 'Session outlived the absolute limit.');
+
+    $openSession();
+    $connection->exec('UPDATE admins SET is_active = 0 WHERE id = ' . $activeAdminId);
+    adminAccessAssert($session->identity() === null, 'Deactivated admin kept an open session.');
+    $connection->exec('UPDATE admins SET is_active = 1 WHERE id = ' . $activeAdminId);
+
+    $openSession();
+    $connection->prepare('UPDATE admins SET password_hash = :hash WHERE id = :id')
+        ->execute(['hash' => password_hash('changed-password', PASSWORD_DEFAULT), 'id' => $activeAdminId]);
+    adminAccessAssert($session->identity() === null, 'Password change kept an old session open.');
+
+    resetAdminAccessSession();
+    $session->start(false);
+    $_SESSION['admin_identity'] = ['admin_id' => $activeAdminId, 'school_id' => $schoolA];
+    adminAccessAssert($session->identity() === null, 'Session without validity data was accepted.');
+
+    $now += AdminLoginThrottle::WINDOW_SECONDS;
+    for ($attempt = 1; $attempt <= AdminLoginThrottle::ACCOUNT_LIMIT; $attempt++) {
+        adminAccessAssert(
+            loginFailureResponse($controller, $session, 'admin@example.test', 'wrong-password')->status === 401,
+            'Login was blocked before the limit.',
+        );
+    }
+    $blocked = loginFailureResponse($controller, $session, ' ADMIN@example.test', 'changed-password');
+    adminAccessAssert(
+        $blocked->status === 429
+            && ($blocked->headers['Retry-After'] ?? null) === '900'
+            && str_contains($blocked->body, '15 menit')
+            && $session->identity() === null,
+        'Correct password bypassed the attempt limit.',
+    );
+    $now += AdminLoginThrottle::WINDOW_SECONDS;
+    adminAccessAssert(
+        loginFailureResponse($controller, $session, 'admin@example.test', 'changed-password')->status === 302,
+        'Login stayed blocked after the waiting time.',
+    );
 
 } finally {
     resetAdminAccessSession();
+    foreach (glob($throttleDirectory . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
+        unlink($file);
+    }
+    if (is_dir($throttleDirectory)) {
+        rmdir($throttleDirectory);
+    }
     if ($adminConnection instanceof PDO) {
         $adminConnection->exec('DROP DATABASE IF EXISTS ' . ADMIN_ACCESS_TEST_DATABASE);
     }

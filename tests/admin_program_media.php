@@ -199,7 +199,7 @@ try {
     $repository = new AdminProgramMediaRepository($database);
     $service = new ProgramPresentationMediaService($repository, $storage);
     $monitorIdentity = new MonitorIdentityService(new MonitorIdentityRepository($database), $storage);
-    $session = new AdminSession();
+    $session = new AdminSession(new AdminRepository($database));
     $controller = new AdminProgramMediaController(Config::load(SMK_MATCH_ROOT), $session, $service, $monitorIdentity);
 
     programMediaAssert((new AdminAccessService(new AdminRepository($database)))->authenticate('inactive@example.test', 'inactive-password') === null, 'Inactive admin authenticated.');

@@ -89,6 +89,7 @@ final class AdminAnalyticsController
     private function render(array $campaigns, array $batches, array $summary, array $batchTrends, array $campaignTrends, array $programCohorts, array $comparisonCohorts, array $filters, ?string $message = null, int $status = 200): Response
     {
         $appName = htmlspecialchars($this->config->string('APP_NAME'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $csrfToken = htmlspecialchars($this->sessions->csrfToken(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $message = $message === null ? null : htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         ob_start();
         require SMK_MATCH_ROOT . '/resources/views/pages/admin-analytics.php';

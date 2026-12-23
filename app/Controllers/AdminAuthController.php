@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\AdminAccessService;
+use App\Core\AdminLoginThrottle;
 use App\Core\AdminSession;
 use App\Core\Config;
 use App\Core\Request;
@@ -18,6 +19,7 @@ final class AdminAuthController
         private readonly Config $config,
         private readonly AdminAccessService $access,
         private readonly AdminSession $sessions,
+        private readonly AdminLoginThrottle $throttle,
     ) {
     }
 
@@ -37,15 +39,24 @@ final class AdminAuthController
             return $this->renderLogin(self::INVALID_REQUEST, 403);
         }
 
-        $identity = $this->access->authenticate(
-            $this->stringValue($form, 'email') ?? '',
-            $this->stringValue($form, 'password') ?? '',
-        );
+        $email = $this->stringValue($form, 'email') ?? '';
+        $retryAfter = $this->throttle->reserve($email, $request->remoteAddress);
+        if ($retryAfter > 0) {
+            error_log('Admin login blocked by the attempt limit.');
+
+            return $this->renderLogin(
+                'Terlalu banyak percobaan masuk. Coba lagi dalam ' . (int) ceil($retryAfter / 60) . ' menit.',
+                429,
+            )->withHeaders(['Retry-After' => (string) $retryAfter]);
+        }
+
+        $identity = $this->access->authenticate($email, $this->stringValue($form, 'password') ?? '');
         if ($identity === null) {
             return $this->renderLogin(self::INVALID_CREDENTIALS, 401);
         }
 
         $this->sessions->login($identity);
+        $this->throttle->succeed($email, $request->remoteAddress);
 
         return new Response('', 302, ['Location' => '/admin']);
     }

@@ -37,6 +37,19 @@ final class Router
 
     public function dispatch(Request $request): Response
     {
+        $response = $this->handle($request);
+        if ($request->path !== '/admin' && !str_starts_with($request->path, '/admin/')) {
+            return $response;
+        }
+
+        return $response->withHeaders([
+            'X-Frame-Options' => 'DENY',
+            'Content-Security-Policy' => "frame-ancestors 'none'",
+        ]);
+    }
+
+    private function handle(Request $request): Response
+    {
         $handler = $this->routes[$request->method . ' ' . $request->path] ?? null;
         if ($handler === null) {
             foreach ($this->parameterRoutes[$request->method] ?? [] as $route) {
