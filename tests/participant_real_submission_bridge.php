@@ -94,7 +94,7 @@ r11Assert(
 r11Assert(str_contains($script, 'const hasCompleteAnswers = () => questions.length > 0'), 'Full-answer guard is missing.');
 r11Assert(!str_contains($script, 'Object.entries(state.answers)') && !str_contains($script, 'Object.keys(state.answers)'), 'Answer order must use quiz question order.');
 r11Assert(!str_contains($script, 'document.cookie') && !str_contains($script, 'localStorage'), 'Participant submission must not read cookies or use local storage.');
-r11Assert(str_contains($script, 'window.sessionStorage.setItem(storageKey(), attemptUuid)'), 'Only attempt UUID session storage is missing.');
+r11Assert(!str_contains($script, 'sessionStorage'), 'A stored attempt would block or rename the next participant on a shared device.');
 foreach (['raw_score', 'raw_scores', 'normalized_percentage', 'dominant_program', 'tied_programs', 'weights', '/api/public/result', 'fetch(`/result'] as $forbidden) {
     r11Assert(!str_contains($script, $forbidden), 'Forbidden R11 browser contract: ' . $forbidden);
 }

@@ -44,7 +44,7 @@ function realQuizCounts(PDO $connection): array
 
 $script = file_get_contents(SMK_MATCH_ROOT . '/public/assets/js/participant-quiz.js');
 realQuizAssert(is_string($script), 'Participant JavaScript could not be read.');
-foreach (['/api/public/start/${encodeURIComponent(alias)}', 'Idempotency-Key', '/api/public/quiz/${encodeURIComponent(attemptUuid)}', 'sessionStorage', 'crypto.randomUUID'] as $required) {
+foreach (['/api/public/start/${encodeURIComponent(alias)}', 'Idempotency-Key', '/api/public/quiz/${encodeURIComponent(attemptUuid)}', 'state.attemptIdentity === identity', 'crypto.randomUUID'] as $required) {
     realQuizAssert(str_contains($script, $required), 'Missing real participant JavaScript contract: ' . $required);
 }
 foreach (['Math.random', 'document.cookie', 'localStorage', 'SubmissionService', 'ScoringEngine', 'raw_score', 'raw_scores', 'normalized_percentage', 'dominant_program', 'tied_programs', 'weights'] as $forbidden) {

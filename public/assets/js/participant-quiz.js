@@ -35,6 +35,7 @@
         answers: {},
         currentIndex: 0,
         attemptUuid: null,
+        attemptIdentity: null,
         submissionInFlight: false,
         errorMessage: '',
         retry: null,
@@ -46,37 +47,6 @@
 
     const isUuidV4 = (value) => typeof value === 'string'
         && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-
-    const storageKey = () => `smk_match_attempt:${alias}`;
-
-    const storedAttemptUuid = () => {
-        try {
-            const value = window.sessionStorage.getItem(storageKey());
-            if (value !== null && !isUuidV4(value)) {
-                window.sessionStorage.removeItem(storageKey());
-                return null;
-            }
-            return value;
-        } catch (error) {
-            return null;
-        }
-    };
-
-    const rememberAttemptUuid = (attemptUuid) => {
-        try {
-            window.sessionStorage.setItem(storageKey(), attemptUuid);
-        } catch (error) {
-            // The current in-memory attempt UUID remains usable.
-        }
-    };
-
-    const forgetAttemptUuid = () => {
-        try {
-            window.sessionStorage.removeItem(storageKey());
-        } catch (error) {
-            // Storage can be unavailable without preventing a new in-memory session.
-        }
-    };
 
     const generateUuidV4 = () => {
         if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -230,7 +200,7 @@
                 // A malformed response is handled as a safe temporary failure.
             }
             if (response.status === 409 && payload && payload.error === 'attempt_completed') {
-                showError('Sesi ini sudah selesai.');
+                showError('Sesi ini sudah selesai.', null, true);
                 return;
             }
             if (response.status === 404) {
@@ -258,13 +228,15 @@
     };
 
     const startRealQuiz = async () => {
-        const attemptUuid = state.attemptUuid || storedAttemptUuid() || generateUuidV4();
+        // A retry keeps its attempt, but other details are another participant on the same device.
+        const identity = JSON.stringify(state.identity);
+        const attemptUuid = (state.attemptIdentity === identity && state.attemptUuid) || generateUuidV4();
         if (!isUuidV4(attemptUuid)) {
             showError('Browser ini belum mendukung pembuatan sesi yang aman.');
             return;
         }
         state.attemptUuid = attemptUuid;
-        rememberAttemptUuid(attemptUuid);
+        state.attemptIdentity = identity;
         setState('STARTING');
         try {
             const response = await fetch(`/api/public/start/${encodeURIComponent(alias)}`, {
@@ -743,7 +715,6 @@
         if (state.canStartNewSession) {
             const restart = button('Mulai sesi baru', 'pq-button pq-button--secondary');
             restart.addEventListener('click', () => {
-                forgetAttemptUuid();
                 state.attemptUuid = null;
                 setState('IDENTITY');
             });
@@ -769,6 +740,13 @@
         };
         root.append((views[state.screen] || renderLanding)());
     };
+
+    // The browser's Back button can bring back the finished screen of the previous participant.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && state.screen === 'RESULT_HANDOFF') {
+            window.location.reload();
+        }
+    });
 
     render();
 })();
