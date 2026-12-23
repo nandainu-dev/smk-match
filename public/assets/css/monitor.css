@@ -408,8 +408,6 @@ body.monitor-page { min-width: 0; min-height: 100dvh; }
 .monitor-slide--program:has(#monitor-program-3-title) .monitor-program-tagline{
     color:#f5a313!important;
 }
-
-
 /* === SMK MATCH TITLE V3 START === */
 
 /* KODE JURUSAN: HERO NEON */
@@ -1079,6 +1077,7 @@ body.monitor-page { min-width: 0; min-height: 100dvh; }
 .monitor-slide--overview .monitor-program-roster__items {
     align-items: stretch;
     gap: clamp(10px, 1.15vw, 20px);
+    margin-top: clamp(24px, 2vw, 32px);
 }
 
 .monitor-slide--overview .monitor-roster-program {
@@ -1180,4 +1179,43 @@ body.monitor-page { min-width: 0; min-height: 100dvh; }
     }
 
     .monitor-slide--overview .monitor-roster-program { min-height: 96px; }
+}
+
+/* Slide 1 roster cards float independently without changing their grid space. */
+@keyframes monitor-roster-card-float {
+    0%, 100% {
+        translate: 0 0;
+        scale: 1;
+    }
+
+    50% {
+        translate: 0 -7px;
+        scale: 1.018;
+    }
+}
+
+.monitor-slide--overview .monitor-program-roster__items > .monitor-roster-program {
+    animation: monitor-roster-card-float 5.4s ease-in-out infinite;
+    transform-origin: center;
+    will-change: translate, scale;
+}
+
+.monitor-slide--overview .monitor-program-roster__items > .monitor-roster-program:nth-child(2) {
+    animation-delay: -1.8s;
+    animation-duration: 5.8s;
+}
+
+.monitor-slide--overview .monitor-program-roster__items > .monitor-roster-program:nth-child(3) {
+    animation-delay: -3.5s;
+    animation-duration: 5.1s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .monitor-slide--overview .monitor-program-roster__items > .monitor-roster-program {
+        animation: none;
+        transform: none;
+        translate: none;
+        scale: none;
+        will-change: auto;
+    }
 }

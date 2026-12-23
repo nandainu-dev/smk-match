@@ -1,7 +1,8 @@
 (() => {
     "use strict";
 
-    const POLLING_INTERVAL_MS = 5000;
+    const POLLING_INTERVAL_MS = 2000;
+    const REQUEST_TIMEOUT_MS = 8000;
     const SLIDE_DURATION_MS = 12000;
     const VISIBLE_EVENT_LIMIT = 20;
     const DISPLAY_EVENT_LIMIT = 5;
@@ -35,9 +36,12 @@
         activityTimer: null,
         activityOffset: 0,
         footerKey: null,
+        presentationKey: null,
+        feedInitialized: false,
         programsByCode: new Map(),
     };
     let activeIndex = 0;
+    let requestSequence = 0;
 
     function showSlide(index) {
         if (index < 0 || index >= slides.length) {
@@ -110,6 +114,9 @@
     document.addEventListener("visibilitychange", () => {
         scheduleSlideRotation();
         scheduleActivityRotation();
+        if (!document.hidden) {
+            schedulePoll(0);
+        }
     });
     reducedMotion.addEventListener("change", () => {
         scheduleSlideRotation();
@@ -602,6 +609,12 @@
         });
 
         activityList.replaceChildren(...rows);
+
+        events.forEach((event) => {
+            if (event.isNew === true) {
+                state.visibleEvents.set(event.result_id, { ...event, isNew: false });
+            }
+        });
     }
 
     function clearBatchState() {
@@ -610,6 +623,8 @@
         state.reconciliationActive = false;
         state.reconciliationAfterResultId = 0;
         state.activityOffset = 0;
+        state.presentationKey = null;
+        state.feedInitialized = false;
         renderVisibleEvents();
     }
 
@@ -632,24 +647,38 @@
 
     function addRecentEvents(events) {
         if (!Array.isArray(events)) {
-            return;
+            return false;
         }
 
+        let changed = false;
         events.forEach((event) => {
             if (!event || !Number.isInteger(event.result_id) || event.result_id < 1) {
                 return;
             }
 
-            const isNew = !state.visibleEvents.has(event.result_id);
+            const previous = state.visibleEvents.get(event.result_id);
+            const isNew = !state.knownResultIds.has(event.result_id);
+            const eventKey = JSON.stringify({ ...event, isNew: false });
+            const previousKey = previous === undefined ? null : JSON.stringify({ ...previous, isNew: false });
             state.knownResultIds.add(event.result_id);
-            if (isNew && state.visibleEvents.size > 0) {
-                event.isNew = true;
+            if (!isNew && eventKey === previousKey) {
+                return;
             }
-            state.visibleEvents.set(event.result_id, event);
+
+            state.visibleEvents.set(event.result_id, {
+                ...event,
+                isNew: isNew && state.feedInitialized,
+            });
+            changed = true;
         });
 
-        renderVisibleEvents();
-        scheduleActivityRotation();
+        if (changed) {
+            renderVisibleEvents();
+            scheduleActivityRotation();
+        }
+
+        state.feedInitialized = true;
+        return changed;
     }
 
     function applySnapshot(monitor) {
@@ -664,7 +693,15 @@
             clearBatchState();
         }
 
-        renderPresentation(monitor);
+        const presentationKey = JSON.stringify({
+            summary: monitor?.summary ?? null,
+            programs: monitor?.programs ?? null,
+            footer: monitor?.footer ?? null,
+        });
+        if (state.presentationKey !== presentationKey) {
+            renderPresentation(monitor);
+            state.presentationKey = presentationKey;
+        }
         addRecentEvents(monitor.recent_activity);
     }
 
@@ -688,6 +725,7 @@
 
     function endpoint(reconciliationAfterResultId = null) {
         const query = new URLSearchParams({ recentLimit: String(VISIBLE_EVENT_LIMIT) });
+        query.set("_", `${Date.now()}-${++requestSequence}`);
 
         if (reconciliationAfterResultId !== null) {
             query.set("reconciliationAfterResultId", String(reconciliationAfterResultId));
@@ -697,10 +735,22 @@
     }
 
     async function requestSnapshot(reconciliationAfterResultId = null) {
-        const response = await window.fetch(endpoint(reconciliationAfterResultId), {
-            headers: { Accept: "application/json" },
-            cache: "no-store",
-        });
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+        let response;
+
+        try {
+            response = await window.fetch(endpoint(reconciliationAfterResultId), {
+                headers: {
+                    Accept: "application/json",
+                    "Cache-Control": "no-cache",
+                },
+                cache: "no-store",
+                signal: controller.signal,
+            });
+        } finally {
+            window.clearTimeout(timeout);
+        }
 
         if (response.status === 404) {
             return null;
@@ -774,15 +824,21 @@
         }
     }
 
-    function schedulePoll() {
+    function schedulePoll(delay = POLLING_INTERVAL_MS) {
         if (state.pollTimer !== null) {
             window.clearTimeout(state.pollTimer);
+            state.pollTimer = null;
         }
 
-        state.pollTimer = window.setTimeout(poll, POLLING_INTERVAL_MS);
+        if (state.requestInFlight || state.reconciliationActive) {
+            return;
+        }
+
+        state.pollTimer = window.setTimeout(poll, delay);
     }
 
     async function poll() {
+        state.pollTimer = null;
         if (state.requestInFlight || state.reconciliationActive) {
             return;
         }
