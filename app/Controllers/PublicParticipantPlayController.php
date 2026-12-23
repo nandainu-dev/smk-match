@@ -51,6 +51,9 @@ final class PublicParticipantPlayController
             'presentation_programs' => $presentationPrograms,
         ], JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_THROW_ON_ERROR);
 
+        $socialBaseUrl = $this->config->publicBaseUrl();
+        $socialUrl = $socialBaseUrl . '/play/' . rawurlencode($resolution->alias);
+
         ob_start();
         require SMK_MATCH_ROOT . '/resources/views/pages/participant-quiz.php';
 

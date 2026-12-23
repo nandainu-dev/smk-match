@@ -144,6 +144,10 @@ a:focus-visible {
     overflow-wrap: anywhere;
 }
 
+.pr-code--tie {
+    color: #fff;
+}
+
 .pr-program-name,
 .pr-participant,
 .pr-tagline,
@@ -295,7 +299,7 @@ a:focus-visible {
 
 .pr-detail-head p {
     margin-top: 5px;
-    color: var(--result-primary);
+    color: #2d1b69;
     font-size: .86rem;
 }
 
@@ -446,81 +450,68 @@ a:focus-visible {
     text-align: center;
 }
 
-.pr-share-card {
+.pr-share-title {
+    font-size: 1.9rem;
+}
+
+.pr-share-formats {
     display: grid;
-    gap: 12px;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    margin: 0 auto;
-    padding: 23px;
-    border: 4px solid #2d1b69;
-    border-radius: 27px;
-    background: linear-gradient(145deg, #fff 0%, #fff8f0 68%, var(--result-accent) 220%);
-    box-shadow: 6px 6px 0 var(--result-accent);
-}
-
-.pr-share-image-frame {
-    width: 100%;
-    height: clamp(160px, 48vw, 230px);
-    overflow: hidden;
+    grid-template-columns: 1fr 1fr;
+    justify-self: center;
+    width: min(100%, 240px);
+    padding: 4px;
     border: 3px solid #2d1b69;
-    border-radius: 22px;
-    background: var(--result-accent);
-    box-shadow: 0 5px 0 var(--result-primary);
+    border-radius: 17px;
+    background: #fff;
 }
 
-.pr-share-image-frame img {
+.pr-share-format {
+    min-height: 44px;
+    border: 0;
+    border-radius: 11px;
+    color: #2d1b69;
+    background: transparent;
+}
+
+.pr-share-format[aria-pressed="true"] {
+    color: #fff;
+    background: #2d1b69;
+}
+
+.pr-share-preview {
+    justify-self: center;
+    width: min(66vw, 250px);
+    aspect-ratio: 1080 / 1920;
+    overflow: hidden;
+    border: 4px solid #2d1b69;
+    border-radius: 24px;
+    background: var(--share-color);
+    box-shadow: 0 7px 0 #2d1b69;
+}
+
+.pr-share-preview[data-format="feed"] {
+    width: min(78vw, 300px);
+    aspect-ratio: 1080 / 1350;
+}
+
+.pr-share-preview img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: opacity .2s ease;
 }
 
-.pr-share-name,
-.pr-share-label,
-.pr-share-card p {
-    margin: 0;
+.pr-share-preview.is-loading img {
+    opacity: 0;
 }
 
-.pr-share-name {
-    color: #2d1b69;
-    font-size: clamp(1.4rem, 6vw, 1.85rem);
-}
-
-.pr-share-label {
-    color: #475569;
-    font-size: .93rem;
-}
-
-.pr-share-program {
-    margin: 0;
-    color: var(--share-program-color);
-    font-size: clamp(2rem, 8.5vw, 2.65rem);
-    line-height: 1.05;
-    overflow-wrap: anywhere;
-}
-
-.pr-share-code {
-    justify-self: center;
-    margin: 0;
-    padding: 5px 11px;
-    border: 2px solid var(--share-program-color);
-    border-radius: 999px;
-    color: var(--share-program-contrast);
-    background: var(--share-program-color);
-    font-size: .84rem;
-}
-
-.pr-share-percent {
-    display: inline-flex;
-    justify-content: center;
-    padding: 7px 14px;
-    border-radius: 999px;
-    color: var(--share-program-contrast);
-    background: var(--share-program-color);
-    border: 2px solid #2d1b69;
-    font-size: clamp(1.4rem, 7vw, 2rem);
+.pr-button--whatsapp {
+    display: inline-grid;
+    place-items: center;
+    background: #25d366;
+    text-align: center;
+    text-decoration: none;
 }
 
 .pr-share-feedback {

@@ -89,6 +89,7 @@ return static function (Config $config): Router {
             new ResultRepository($database),
             new ResultScoreRepository($database),
             new ResultTiedProgramRepository($database),
+            new SmartLinkRepository($database),
         ),
         new VisitorIdentityCookie(new UuidV4Generator()),
     );

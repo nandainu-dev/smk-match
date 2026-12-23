@@ -42,6 +42,23 @@ final class SmartLinkRepository
         return $row === false ? null : $this->hydrate($row);
     }
 
+    public function findFirstActiveByCampaignId(int $campaignId): ?SmartLink
+    {
+        $this->assertPositiveId($campaignId, 'Smart link campaign identity');
+
+        $statement = $this->connection()->prepare(
+            'SELECT id, school_id, campaign_id, name, alias, source, qr_target_url, is_active, scan_count, created_at, updated_at
+             FROM smart_links
+             WHERE campaign_id = :campaign_id AND is_active = 1
+             ORDER BY id ASC
+             LIMIT 1'
+        );
+        $statement->execute(['campaign_id' => $campaignId]);
+        $row = $statement->fetch();
+
+        return $row === false ? null : $this->hydrate($row);
+    }
+
     public function create(
         int $schoolId,
         ?int $campaignId,

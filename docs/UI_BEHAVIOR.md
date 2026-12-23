@@ -11,3 +11,10 @@ Sizes scale with the screen, from 720p to 4K. At 1920×1080, rotate exactly four
 ## Admin
 
 Desktop-first screens allow non-technical staff to manage school profile, appearance, programs, quizzes, questions, campaigns, QR/links, participants, results, analytics, monitor settings, and settings without source edits.
+
+## Share result
+
+- The share card is a JPG drawn in the browser, 1080x1920 (Story) or 1080x1350 (Feed). It is ready before the share button is tapped, because browsers reject a share that starts too long after the tap.
+- Program colours come from the result snapshot. A program without a stored colour gets the same fallback colour as on the monitor.
+- Shared links lead to the quiz (`/play/{alias}`). The result page itself only opens in the browser of the participant.
+- Social apps show `public/assets/social/quiz-preview.jpg` for quiz links.

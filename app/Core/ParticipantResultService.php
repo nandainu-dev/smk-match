@@ -7,6 +7,10 @@ use RuntimeException;
 
 final class ParticipantResultService
 {
+    /** Used when a snapshot has no colour. Same values and order as the public monitor. */
+    private const FALLBACK_COLORS = ['#EE3F9A', '#0DB9D8', '#F3A316'];
+    private const FALLBACK_ACCENT_COLOR = '#BFFF00';
+
     public function __construct(
         private readonly AttemptRepository $attempts,
         private readonly ParticipantRepository $participants,
@@ -18,6 +22,7 @@ final class ParticipantResultService
         private readonly ResultRepository $results,
         private readonly ResultScoreRepository $scores,
         private readonly ResultTiedProgramRepository $tiedPrograms,
+        private readonly ?SmartLinkRepository $smartLinks = null,
     ) {
     }
 
@@ -117,14 +122,31 @@ final class ParticipantResultService
                 'primary_profile' => $dominantCode === null ? null : $profiles[$dominantCode],
                 'profiles' => $profiles,
             ],
+            'quiz_path' => $this->quizPath($campaign),
         ];
+    }
+
+    /** The result page only opens for its owner, so shared links lead to the quiz instead. */
+    private function quizPath(Campaign $campaign): ?string
+    {
+        if ($campaign->status !== 'active') {
+            return null;
+        }
+        $smartLink = $this->smartLinks?->findFirstActiveByCampaignId($campaign->id);
+
+        return $smartLink === null ? null : '/play/' . rawurlencode($smartLink->alias);
     }
 
     /** @return array<string, array<string, mixed>> */
     private function profilesByCode(int $quizVersionId): array
     {
+        $presentations = $this->presentations->findAllByQuizVersionId($quizVersionId);
+        $codes = array_map(static fn (QuizVersionProgramPresentation $item): string => $item->programCodeSnapshot, $presentations);
+        sort($codes, SORT_STRING);
+        $colorIndexByCode = array_flip($codes);
+
         $profiles = [];
-        foreach ($this->presentations->findAllByQuizVersionId($quizVersionId) as $presentation) {
+        foreach ($presentations as $presentation) {
             $code = $presentation->programCodeSnapshot;
             if (isset($profiles[$code])) {
                 throw new RuntimeException('Participant result has duplicate presentation snapshots.');
@@ -136,8 +158,11 @@ final class ParticipantResultService
                 'mascot_path' => $presentation->mascotPathSnapshot,
                 'result_image_path' => $presentation->resultImagePathSnapshot,
                 'share_image_path' => $presentation->shareImagePathSnapshot,
-                'primary_color' => $this->color($presentation->primaryColorSnapshot, '#334155'),
-                'accent_color' => $this->color($presentation->accentColorSnapshot, '#94A3B8'),
+                'primary_color' => $this->color(
+                    $presentation->primaryColorSnapshot,
+                    self::FALLBACK_COLORS[$colorIndexByCode[$code] % count(self::FALLBACK_COLORS)],
+                ),
+                'accent_color' => $this->color($presentation->accentColorSnapshot, self::FALLBACK_ACCENT_COLOR),
                 'tagline' => $presentation->taglineSnapshot ?? '',
                 'description' => $presentation->descriptionSnapshot ?? '',
                 'superpower' => $presentation->superpowerSnapshot ?? '',

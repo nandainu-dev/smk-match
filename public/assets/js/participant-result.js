@@ -22,6 +22,15 @@
     };
 
     const allowedColor = /^#[0-9a-f]{6}$/i;
+    const CARD_INK = "#2D1B69";
+    const CARD_LIME = "#BFFF00";
+    const CARD_CREAM = "#FFF8F0";
+    const CARD_WIDTH = 1080;
+    // Story text stays clear of the bars that social apps draw over the top and bottom.
+    const CARD_FORMATS = {
+        story: { label: "Story", height: 1920, sceneHeight: 860 },
+        feed: { label: "Feed", height: 1350, sceneHeight: 520 },
+    };
 
     function createElement(tagName, className, text) {
         const element = document.createElement(tagName);
@@ -92,7 +101,11 @@
     }
 
     function displayPercentage(value) {
-        return Number.isFinite(Number(value)) ? `${String(value)}%` : "Tidak tersedia";
+        const number = Number(value);
+
+        return Number.isFinite(number)
+            ? `${number.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`
+            : "Tidak tersedia";
     }
 
     function visualPercentage(value) {
@@ -239,7 +252,7 @@
         card.append(
             createElement("p", "pr-badge", "Hasil terbuka"),
             createElement("p", "pr-personality", "KEKUATANMU SEIMBANG"),
-            createElement("h1", "pr-code", "HASILMU"),
+            createElement("h1", "pr-code pr-code--tie", "HASILMU"),
             mascot,
             createElement("p", "pr-participant", `Hebat, ${participantName()}!`),
             createElement("p", "pr-tagline", "Lebih dari satu kecenderungan tampil sama kuat. Tidak ada satu program yang dipilih sebagai pemenang."),
@@ -375,12 +388,27 @@
         detail.focus();
     }
 
-    function shareText(profile, isTie) {
-        if (isTie) {
-            return "Aku menemukan beberapa kecenderungan yang sama kuat di SMK Match!";
-        }
+    function quizUrl() {
+        const path = presentation.quiz_path;
 
-        return typeof profile?.share_headline === "string" ? profile.share_headline : "Aku mencoba SMK Match!";
+        return typeof path === "string" && /^\/play\/[A-Za-z0-9%._-]+$/.test(path)
+            ? `${window.location.origin}${path}`
+            : null;
+    }
+
+    function tiedProfiles() {
+        const codes = resultData()?.tied_programs;
+
+        return (Array.isArray(codes) ? codes : []).map((code) => profileFor(code)).filter(Boolean);
+    }
+
+    function shareText(profile, isTie) {
+        const url = quizUrl();
+        const names = isTie
+            ? tiedProfiles().map((item) => item.code).join(" dan ")
+            : profileName(profile, "Program");
+
+        return `${isTie ? "Aku sama kuat di" : "Aku cocok di"} ${names} versi SMK Match! Kamu cocok di jurusan apa?${url ? ` Coba kuisnya: ${url}` : ""}`;
     }
 
     function copyWithFallback(value) {
@@ -399,25 +427,27 @@
     }
 
     async function copyLink(feedback) {
+        const url = quizUrl();
+
         try {
             if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-                await navigator.clipboard.writeText(window.location.href);
-            } else if (!copyWithFallback(window.location.href)) {
+                await navigator.clipboard.writeText(url);
+            } else if (!copyWithFallback(url)) {
                 throw new Error("copy_failed");
             }
-            feedback.textContent = "Tautan hasil sudah disalin. Tautan ini tetap mengikuti sesi hasilmu.";
+            feedback.textContent = "Tautan kuis disalin. Tempel di bio, chat, atau stiker tautan Story.";
         } catch (_error) {
-            feedback.textContent = "Tautan belum dapat disalin. Silakan salin dari bilah alamat browser.";
+            feedback.textContent = `Tautan belum dapat disalin. Salin manual: ${url}`;
         }
     }
 
-    function shareCardFilename() {
+    function shareCardFilename(format) {
         const normalizedName = participantName().toLocaleLowerCase("id-ID")
             .normalize("NFKD")
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "");
 
-        return `hasil-smk-match-${normalizedName || "peserta"}.jpg`;
+        return `hasil-smk-match-${normalizedName || "peserta"}-${format}.jpg`;
     }
 
     function colorValue(value, fallback) {
@@ -430,33 +460,23 @@
         return colorValue(candidate, neutralTheme.primary_color);
     }
 
+    function relativeLuminance(color) {
+        const channels = [1, 3, 5].map((start) => {
+            const value = Number.parseInt(color.slice(start, start + 2), 16) / 255;
+
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+
+        return (0.2126 * channels[0]) + (0.7152 * channels[1]) + (0.0722 * channels[2]);
+    }
+
+    /** Returns whichever of ink or white has the higher contrast on the given colour. */
     function contrastTextColor(backgroundColor) {
-        const normalized = colorValue(backgroundColor, neutralTheme.primary_color).slice(1);
-        const red = Number.parseInt(normalized.slice(0, 2), 16);
-        const green = Number.parseInt(normalized.slice(2, 4), 16);
-        const blue = Number.parseInt(normalized.slice(4, 6), 16);
-        const luminance = ((red * 299) + (green * 587) + (blue * 114)) / 1000;
+        const background = relativeLuminance(colorValue(backgroundColor, neutralTheme.primary_color));
+        const inkContrast = (background + 0.05) / (relativeLuminance(CARD_INK) + 0.05);
+        const whiteContrast = 1.05 / (background + 0.05);
 
-        return luminance >= 150 ? "#2D1B69" : "#FFFFFF";
-    }
-
-    function applyShareCardColors(card, profile) {
-        const primaryColor = resolvedMonitorProgramColor(profile);
-
-        card.style.setProperty("--share-program-color", primaryColor);
-        card.style.setProperty("--share-program-contrast", contrastTextColor(primaryColor));
-    }
-
-    function applyShareElementColors(programName, programCode, percentage, profile) {
-        const primaryColor = resolvedMonitorProgramColor(profile);
-        const contrastColor = contrastTextColor(primaryColor);
-
-        programName.style.setProperty("color", primaryColor, "important");
-        programCode.style.setProperty("border-color", primaryColor, "important");
-        programCode.style.setProperty("background-color", primaryColor, "important");
-        programCode.style.setProperty("color", contrastColor, "important");
-        percentage.style.setProperty("background-color", primaryColor, "important");
-        percentage.style.setProperty("color", contrastColor, "important");
+        return inkContrast >= whiteContrast ? CARD_INK : "#FFFFFF";
     }
 
     function roundedRect(context, x, y, width, height, radius) {
@@ -478,19 +498,6 @@
             image.onerror = () => reject(new Error("share_image_unavailable"));
             image.src = source;
         });
-    }
-
-    function drawCoverImage(context, image, x, y, width, height, radius) {
-        const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-        const renderedWidth = image.naturalWidth * scale;
-        const renderedHeight = image.naturalHeight * scale;
-        const imageX = x + (width - renderedWidth) / 2;
-        const imageY = y + (height - renderedHeight) / 2;
-        context.save();
-        roundedRect(context, x, y, width, height, radius);
-        context.clip();
-        context.drawImage(image, imageX, imageY, renderedWidth, renderedHeight);
-        context.restore();
     }
 
     function drawWrappedText(context, text, x, y, maxWidth, lineHeight, maxLines) {
@@ -526,72 +533,188 @@
         });
     }
 
-    async function createShareCardJpeg(profile, isTie) {
-        if (document.fonts && document.fonts.ready) {
-            await document.fonts.ready;
-        }
+    function setCardFont(context, size) {
+        context.font = `400 ${size}px "Fredoka", sans-serif`;
+    }
 
+    /** Sets the largest font size up to maxSize that keeps the text on one line. */
+    function fitCardFont(context, text, maxSize, minSize, maxWidth) {
+        let size = maxSize;
+        setCardFont(context, size);
+        while (size > minSize && context.measureText(text).width > maxWidth) {
+            size -= 2;
+            setCardFont(context, size);
+        }
+    }
+
+    function drawImageInto(context, image, y, height, mode) {
+        const fit = mode === "cover" ? Math.max : Math.min;
+        const scale = fit(CARD_WIDTH / image.naturalWidth, height / image.naturalHeight);
+        const drawnWidth = image.naturalWidth * scale;
+        const drawnHeight = image.naturalHeight * scale;
+        context.drawImage(image, (CARD_WIDTH - drawnWidth) / 2, y + ((height - drawnHeight) / 2), drawnWidth, drawnHeight);
+    }
+
+    function drawCardScene(context, image, sceneHeight, stripeColors) {
+        context.save();
+        context.beginPath();
+        context.moveTo(0, 0);
+        context.lineTo(CARD_WIDTH, 0);
+        context.lineTo(CARD_WIDTH, sceneHeight - 100);
+        context.lineTo(0, sceneHeight);
+        context.closePath();
+        context.clip();
+
+        if (stripeColors.length === 0) {
+            drawImageInto(context, image, 0, sceneHeight, "cover");
+        } else {
+            const slant = 130;
+            const stripeWidth = CARD_WIDTH / stripeColors.length;
+            stripeColors.forEach((color, index) => {
+                const left = index === 0 ? -slant : index * stripeWidth;
+                context.fillStyle = color;
+                context.beginPath();
+                context.moveTo(left + slant, 0);
+                context.lineTo(CARD_WIDTH + slant, 0);
+                context.lineTo(CARD_WIDTH + slant, sceneHeight);
+                context.lineTo(left - slant, sceneHeight);
+                context.closePath();
+                context.fill();
+            });
+            const top = sceneHeight * 0.12;
+            drawImageInto(context, image, top, sceneHeight - top - 60, "contain");
+        }
+        context.restore();
+    }
+
+    function drawCardSticker(context, text, sceneHeight) {
+        if (text === "") {
+            return;
+        }
+        context.save();
+        context.translate(64, sceneHeight - 14);
+        context.rotate(-0.053);
+        fitCardFont(context, text, 44, 26, 720);
+        const width = context.measureText(text).width + 64;
+        roundedRect(context, 0, -44, width, 88, 24);
+        context.fillStyle = CARD_LIME;
+        context.fill();
+        context.lineWidth = 6;
+        context.strokeStyle = CARD_INK;
+        context.stroke();
+        context.fillStyle = CARD_INK;
+        context.fillText(text, 32, 16);
+        context.restore();
+    }
+
+    function drawCardRanking(context, top) {
+        const left = 64;
+        const width = CARD_WIDTH - (left * 2);
+        const rows = resultEntries().slice(0, 3);
+        const rowHeight = 62;
+        roundedRect(context, left, top, width, (rows.length * rowHeight) + 34, 32);
+        context.fillStyle = CARD_INK;
+        context.fill();
+
+        rows.forEach((entry, index) => {
+            const middle = top + 17 + (index * rowHeight) + (rowHeight / 2);
+            const trackLeft = left + 200;
+            const trackWidth = width - 200 - 170;
+            const share = visualPercentage(entry?.percentage) / 100;
+            fitCardFont(context, String(entry?.program ?? ""), 36, 20, 150);
+            context.fillStyle = "#FFFFFF";
+            context.fillText(String(entry?.program ?? ""), left + 34, middle + 13);
+            roundedRect(context, trackLeft, middle - 14, trackWidth, 28, 14);
+            context.fillStyle = "rgba(255, 255, 255, .18)";
+            context.fill();
+            if (share > 0) {
+                roundedRect(context, trackLeft, middle - 14, Math.max(28, trackWidth * share), 28, 14);
+                context.fillStyle = resolvedMonitorProgramColor(profileFor(entry?.program));
+                context.fill();
+            }
+            fitCardFont(context, displayPercentage(entry?.percentage), 36, 20, 130);
+            context.fillStyle = "#FFFFFF";
+            context.textAlign = "right";
+            context.fillText(displayPercentage(entry?.percentage), left + width - 30, middle + 13);
+            context.textAlign = "left";
+        });
+    }
+
+    async function createShareCardJpeg(profile, isTie, formatName) {
+        const format = CARD_FORMATS[formatName];
+        const profiles = isTie ? tiedProfiles() : [profile];
+        const [image] = await Promise.all([
+            loadShareImage(isTie ? "/assets/mascots/mascot-all.png" : shareImagePath(profile)),
+            document.fonts?.load ? document.fonts.load('400 40px "Fredoka"').catch(() => []) : null,
+        ]);
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d");
         if (!context) {
             throw new Error("canvas_unavailable");
         }
 
-        const primary = resolvedMonitorProgramColor(profile);
-        const accent = colorValue(profile?.accent_color, neutralTheme.accent_color);
-        const width = 1080;
-        const height = 1350;
-        const padding = 72;
-        const imageHeight = 500;
-        const primaryEntry = resultEntries().find((entry) => entry?.program === profile?.code);
-        const programName = isTie ? "Kekuatan setara" : profileName(profile, "Program");
-        const percentage = isTie ? "Setara" : displayPercentage(primaryEntry?.percentage);
-        const imageSource = isTie ? "/assets/mascots/mascot-all.png" : shareImagePath(profile);
-        const image = await loadShareImage(imageSource);
+        const primary = isTie ? CARD_CREAM : resolvedMonitorProgramColor(profile);
+        const text = contrastTextColor(primary);
+        const left = 64;
+        const contentWidth = CARD_WIDTH - (left * 2);
+        const scene = format.sceneHeight;
+        canvas.width = CARD_WIDTH;
+        canvas.height = format.height;
+        context.fillStyle = primary;
+        context.fillRect(0, 0, CARD_WIDTH, format.height);
+        drawCardScene(context, image, scene, isTie ? profiles.map((item) => resolvedMonitorProgramColor(item)) : []);
+        drawCardSticker(context, isTie ? "Kekuatanmu seimbang" : (profile.personality_title || ""), scene);
 
-        canvas.width = width;
-        canvas.height = height;
-        context.fillStyle = "#110a30";
-        context.fillRect(0, 0, width, height);
-        context.fillStyle = accent;
-        context.beginPath();
-        context.arc(width - 80, 100, 170, 0, Math.PI * 2);
-        context.fill();
-        context.fillStyle = primary;
-        context.beginPath();
-        context.arc(85, height - 100, 190, 0, Math.PI * 2);
-        context.fill();
-        roundedRect(context, padding, padding, width - (padding * 2), height - (padding * 2), 52);
-        context.fillStyle = "#fff8f0";
-        context.fill();
+        const intro = `${participantName()} ${isTie ? "sama kuat di" : "cocok di"}`;
+        fitCardFont(context, intro, 46, 26, contentWidth);
+        context.fillStyle = text;
+        context.fillText(intro, left, scene + 104);
 
-        context.fillStyle = "#2d1b69";
-        context.font = '400 38px "Fredoka", sans-serif';
-        context.fillText("SMK MATCH", padding + 48, padding + 76);
-        context.fillStyle = primary;
-        context.font = '400 58px "Fredoka", sans-serif';
-        context.fillText(participantName(), padding + 48, padding + 152);
-
-        drawCoverImage(context, image, padding + 48, padding + 205, width - (padding * 2) - 96, imageHeight, 38);
-        let textY = padding + 790;
-        context.fillStyle = "#475569";
-        context.font = '400 34px "Fredoka", sans-serif';
-        context.fillText("Jurusan yang cocok untuk anda :", padding + 48, textY);
-        textY += 68;
-        context.fillStyle = primary;
-        context.font = '400 62px "Fredoka", sans-serif';
-        textY = drawWrappedText(context, programName, padding + 48, textY, width - (padding * 2) - 96, 72, 2) + 24;
-        const percentageWidth = Math.max(235, context.measureText(percentage).width + 78);
-        const percentageY = textY + 22;
-        roundedRect(context, padding + 48, percentageY, percentageWidth, 116, 42);
-        context.fillStyle = primary;
+        const leading = resultEntries()[0];
+        const percentage = displayPercentage(leading?.percentage);
+        setCardFont(context, 88);
+        const percentageWidth = context.measureText(percentage).width + 64;
+        roundedRect(context, CARD_WIDTH - left - percentageWidth, scene + 146, percentageWidth, 132, 34);
+        context.fillStyle = CARD_INK;
         context.fill();
-        context.fillStyle = contrastTextColor(primary);
-        context.font = '400 76px "Fredoka", sans-serif';
-        context.fillText(percentage, padding + 84, percentageY + 82);
-        context.fillStyle = "#2d1b69";
-        context.font = '400 28px "Fredoka", sans-serif';
-        context.fillText("Temukan potensimu bersama SMK Match", padding + 48, height - padding - 46);
+        context.fillStyle = "#FFFFFF";
+        context.fillText(percentage, CARD_WIDTH - left - percentageWidth + 32, scene + 243);
+
+        const code = profiles.map((item) => item.code || "").join(" + ");
+        fitCardFont(context, code, 190, 60, contentWidth - percentageWidth - 40);
+        context.lineJoin = "round";
+        context.lineWidth = 22;
+        context.strokeStyle = CARD_INK;
+        context.strokeText(code, left + 8, scene + 280);
+        let codeX = left + 8;
+        profiles.forEach((item, index) => {
+            const part = item.code || "";
+            context.fillStyle = isTie ? resolvedMonitorProgramColor(item) : "#FFFFFF";
+            context.fillText(part, codeX, scene + 280);
+            codeX += context.measureText(part).width;
+            if (index < profiles.length - 1) {
+                context.fillStyle = "#FFFFFF";
+                context.fillText(" + ", codeX, scene + 280);
+                codeX += context.measureText(" + ").width;
+            }
+        });
+
+        const programNames = profiles.map((item) => profileName(item, item.code)).join(" & ");
+        setCardFont(context, isTie ? 38 : 46);
+        context.fillStyle = text;
+        drawWrappedText(context, programNames, left, scene + 356, contentWidth, isTie ? 46 : 54, 2);
+        drawCardRanking(context, scene + 440);
+
+        const footerTop = scene + 690;
+        const url = quizUrl();
+        context.fillStyle = CARD_LIME;
+        context.fillRect(0, footerTop, CARD_WIDTH, format.height - footerTop);
+        context.fillStyle = CARD_INK;
+        fitCardFont(context, "Kamu cocok di jurusan apa?", 54, 40, contentWidth);
+        context.fillText("Kamu cocok di jurusan apa?", left, footerTop + 66);
+        const address = url ? url.replace(/^https?:\/\//, "") : "Temukan bersama SMK Match";
+        fitCardFont(context, address, 34, 20, contentWidth);
+        context.fillText(address, left, footerTop + 114);
 
         return canvasBlob(canvas);
     }
@@ -607,117 +730,142 @@
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
     }
 
-    async function saveShareCard(profile, isTie, feedback) {
-        try {
-            const blob = await createShareCardJpeg(profile, isTie);
-            downloadBlob(blob, shareCardFilename());
-            feedback.textContent = "Kartu hasil JPG sedang diunduh.";
-        } catch (_error) {
-            feedback.textContent = "Kartu hasil belum dapat dibuat. Coba lagi setelah gambar selesai dimuat.";
-        }
+    function saveShareCard(card, feedback) {
+        downloadBlob(card.blob, card.file.name);
+        feedback.textContent = "Gambar disimpan. Unggah dari galeri ke media sosialmu.";
     }
 
-    async function shareResult(profile, isTie, feedback) {
-        if (window.isSecureContext !== true) {
-            feedback.textContent = "Bagikan langsung belum tersedia pada koneksi HTTP lokal. Coba melalui versi HTTPS. Gunakan Simpan kartu jika ingin menyimpan JPG.";
-            return;
-        }
+    function canShareFile(file) {
+        return window.isSecureContext === true
+            && typeof navigator.share === "function"
+            && typeof navigator.canShare === "function"
+            && navigator.canShare({ files: [file] });
+    }
 
+    // The card already exists when this runs: browsers reject sharing that starts long after the tap.
+    async function shareResult(card, text, feedback) {
         try {
-            const blob = await createShareCardJpeg(profile, isTie);
-            const text = shareText(profile, isTie);
-            if (typeof navigator.share !== "function") {
-                feedback.textContent = "Bagikan langsung belum didukung browser ini. Gunakan Simpan kartu untuk menyimpan JPG.";
-                return;
-            }
-
-            if (typeof File === "function") {
-                const file = new File([blob], shareCardFilename(), { type: "image/jpeg" });
-                if (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] })) {
-                    await navigator.share({ files: [file], title: "Hasil SMK Match", text });
-                    feedback.textContent = "Kartu hasil siap dibagikan.";
-                    return;
-                }
-            }
-            await navigator.share({ title: "Hasil SMK Match", text });
-            feedback.textContent = "Hasil siap dibagikan.";
+            await navigator.share({ files: [card.file], title: "Hasil SMK Match", text });
+            feedback.textContent = "Hasil sudah dibagikan.";
         } catch (error) {
             feedback.textContent = error?.name === "AbortError"
                 ? "Berbagi dibatalkan."
-                : "Hasil belum dapat dibagikan. Coba lagi setelah gambar selesai dimuat.";
+                : "Hasil belum dapat dibagikan. Simpan gambar, lalu unggah dari galeri.";
         }
     }
 
-    function shareImageFrame(source, alt) {
-        const frame = createElement("div", "pr-share-image-frame");
-        const image = createElement("img", "");
-        image.src = source;
-        image.alt = alt;
-        frame.append(image);
-        return frame;
+    function whatsAppLink(text) {
+        const link = createElement("a", "pr-button pr-button--whatsapp", "Kirim ke WhatsApp");
+        link.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        return link;
     }
 
     function renderShare() {
         const result = resultData();
+        const isTie = result?.is_tie === true;
+        const profile = primaryProfile();
 
-        if (!result) {
+        if (!result || (isTie ? tiedProfiles().length === 0 : !profile)) {
             renderError();
             return;
         }
 
-        const isTie = result.is_tie === true;
-        const profile = primaryProfile();
         const share = screen("pr-share");
-        const card = createElement("article", "pr-share-card");
+        const formats = createElement("div", "pr-share-formats");
+        const preview = createElement("div", "pr-share-preview");
+        const previewImage = createElement("img", "");
         const actions = actionRow();
         const feedback = createElement("p", "pr-share-feedback");
+        const text = shareText(profile, isTie);
+        const cards = new Map();
+        const formatButtons = new Map();
+        let selected = "story";
+
         feedback.setAttribute("role", "status");
         feedback.setAttribute("aria-live", "polite");
-        applyShareCardColors(card, isTie ? null : profile);
+        formats.setAttribute("role", "group");
+        formats.setAttribute("aria-label", "Ukuran gambar");
+        preview.style.setProperty("--share-color", resolvedMonitorProgramColor(isTie ? null : profile));
+        previewImage.alt = `Kartu hasil ${participantName()}`;
+        preview.append(previewImage);
 
-        if (isTie) {
-            card.append(
-                shareImageFrame("/assets/mascots/mascot-all.png", "Maskot SMK Match"),
-                createElement("p", "pr-share-name", participantName()),
-                createElement("p", "pr-share-label", "Jurusan yang cocok untuk anda :"),
-                createElement("h1", "pr-share-program", "Kekuatan setara"),
-                createElement("p", "pr-share-percent", "Setara"),
-            );
-        } else if (profile) {
-            const primaryEntry = resultEntries().find((entry) => entry?.program === profile.code);
-            const programName = createElement("h1", "pr-share-program", profileName(profile, "Program"));
-            const programCode = createElement("p", "pr-share-code", profile.code || "");
-            const percentage = createElement("p", "pr-share-percent", displayPercentage(primaryEntry?.percentage));
+        function cardFor(format) {
+            if (!cards.has(format)) {
+                cards.set(format, createShareCardJpeg(profile, isTie, format).then((blob) => ({
+                    blob,
+                    file: new File([blob], shareCardFilename(format), { type: "image/jpeg" }),
+                    url: URL.createObjectURL(blob),
+                })));
+            }
 
-            card.append(
-                shareImageFrame(shareImagePath(profile), "Gambar program"),
-                createElement("p", "pr-share-name", participantName()),
-                createElement("p", "pr-share-label", "Jurusan yang cocok untuk anda :"),
-                programName,
-                programCode,
-                percentage,
-            );
-            applyShareElementColors(programName, programCode, percentage, profile);
-        } else {
-            renderError();
-            return;
+            return cards.get(format);
         }
 
-        actions.append(
-            createButton("Bagikan hasil", "pr-button--primary", () => shareResult(profile, isTie, feedback)),
-            createButton("Simpan kartu", "pr-button--outline", () => saveShareCard(profile, isTie, feedback)),
-            createButton("Salin tautan", "pr-button--outline", () => copyLink(feedback)),
-        );
+        function renderActions(card) {
+            const shareable = card !== null && canShareFile(card.file);
+            const buttons = [];
+            if (shareable) {
+                buttons.push(createButton("Bagikan ke media sosial", "pr-button--primary", () => shareResult(card, text, feedback)));
+            }
+            buttons.push(
+                createButton("Simpan gambar", shareable ? "pr-button--outline" : "pr-button--primary", () => saveShareCard(card, feedback), card === null),
+                whatsAppLink(text),
+            );
+            if (quizUrl()) {
+                buttons.push(createButton("Salin tautan kuis", "pr-button--outline", () => copyLink(feedback)));
+            }
+            actions.replaceChildren(...buttons);
+        }
+
+        async function selectFormat(format) {
+            selected = format;
+            formatButtons.forEach((button, name) => button.setAttribute("aria-pressed", String(name === format)));
+            preview.dataset.format = format;
+            preview.classList.add("is-loading");
+            feedback.textContent = "";
+            renderActions(null);
+
+            try {
+                const card = await cardFor(format);
+                if (selected !== format || !share.isConnected) {
+                    return;
+                }
+                previewImage.src = card.url;
+                preview.classList.remove("is-loading");
+                renderActions(card);
+            } catch (_error) {
+                cards.delete(format);
+                if (selected === format) {
+                    feedback.textContent = "Gambar belum dapat dibuat. Periksa koneksi, lalu pilih ukuran lagi.";
+                }
+            }
+        }
+
+        Object.entries(CARD_FORMATS).forEach(([name, format]) => {
+            const button = createElement("button", "pr-share-format", format.label);
+            button.type = "button";
+            button.addEventListener("click", () => selectFormat(name));
+            formatButtons.set(name, button);
+            formats.append(button);
+        });
 
         share.append(
-            createElement("p", "pr-eyebrow", "Bagikan hasilmu"),
-            card,
+            createElement("h1", "pr-share-title", "Bagikan hasilmu"),
+            formats,
+            preview,
             actions,
             feedback,
-            createButton("Selesai", "pr-button--lime", () => renderFinish()),
+            createButton("Selesai", "pr-button--lime", () => {
+                cards.forEach((pending) => pending.then((card) => URL.revokeObjectURL(card.url)).catch(() => {}));
+                renderFinish();
+            }),
         );
         mount.replaceChildren(share);
         share.focus();
+        selectFormat(selected);
     }
 
     function renderFinish() {

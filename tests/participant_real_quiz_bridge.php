@@ -100,6 +100,11 @@ try {
     $before = realQuizCounts($connection);
     $response = $router->dispatch(new Request('GET', '/play/real-entry'));
     $unknown = $router->dispatch(new Request('GET', '/play/unknown-alias'));
+    if (!str_contains($response->body, 'property="og:url" content="' . $config->publicBaseUrl() . '/play/real-entry"')
+        || !str_contains($response->body, $config->publicBaseUrl() . '/assets/social/quiz-preview.jpg')
+        || !is_file(SMK_MATCH_ROOT . '/public/assets/social/quiz-preview.jpg')) {
+        throw new RuntimeException('Quiz page has no link preview for social apps.');
+    }
     realQuizAssert($response->status === 200 && str_contains($response->body, 'participant-quiz') && str_contains($response->body, '"mode":"real"') && str_contains($response->body, '"alias":"real-entry"') && str_contains($response->body, '"question_count":1'), 'Real participant entry is invalid.');
     foreach (['Private prompt', 'Private option', 'questions', 'weights', 'campaign_id', 'campaign_batch_id', 'quiz_version_id', 'participant_id', 'school_id', 'full_name'] as $forbidden) {
         realQuizAssert(!str_contains($response->body, $forbidden), 'Real participant entry leaked ' . $forbidden . '.');
