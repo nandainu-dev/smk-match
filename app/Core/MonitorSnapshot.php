@@ -129,9 +129,14 @@ final class MonitorSnapshot
     /**
      * The monitor endpoint needs no login, so full names never leave the server.
      * "Anggita Putri Pratiwi" becomes "Anggita P."; "M. Rizky Pratama" becomes "M. Rizky P.".
+     * Rude names become "Peserta", also when they were stored before names were checked.
      */
-    private static function publicName(string $fullName): string
+    public static function publicName(string $fullName): string
     {
+        if (ParticipantNameFilter::isOffensive($fullName)) {
+            return 'Peserta';
+        }
+
         $words = preg_split('/\s+/u', $fullName, -1, PREG_SPLIT_NO_EMPTY);
         if ($words === false || $words === []) {
             return 'Peserta';

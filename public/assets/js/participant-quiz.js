@@ -250,6 +250,13 @@
         }
     };
 
+    const identityErrors = {
+        name_not_allowed: ['full-name', 'Pakai nama aslimu, ya. Nama ini tidak bisa dipakai.'],
+        invalid_name: ['full-name', 'Tulis nama dengan huruf saja, tanpa angka, simbol, atau emoji.'],
+        school_not_allowed: ['origin-school', 'Tulis nama sekolahmu yang benar, ya.'],
+        class_not_allowed: ['class-name', 'Tulis kelasmu yang benar, ya.'],
+    };
+
     const startRealQuiz = async () => {
         const attemptUuid = state.attemptUuid || storedAttemptUuid() || generateUuidV4();
         if (!isUuidV4(attemptUuid)) {
@@ -290,6 +297,9 @@
                 showError('Link kuis tidak tersedia atau sudah tidak aktif.');
             } else if (response.status === 409 && payload && payload.error === 'idempotency_conflict') {
                 showError('Sesi ini tidak cocok dengan perangkat atau link yang digunakan.', null, true);
+            } else if (response.status === 422 && payload && identityErrors[payload.error]) {
+                state.identityError = identityErrors[payload.error];
+                setState('IDENTITY');
             } else if (response.status === 400 || response.status === 415 || response.status === 422) {
                 showError('Data belum dapat diproses. Periksa kembali data yang diisi.');
             } else {
@@ -510,6 +520,15 @@
             }
             setState('INTRO');
         });
+
+        if (state.identityError) {
+            const [id, message] = state.identityError;
+            const input = form.querySelector(`#${id}`);
+            input.setAttribute('aria-invalid', 'true');
+            form.querySelector(`#${id}-error`).textContent = message;
+            state.identityError = null;
+            window.setTimeout(() => input.focus(), 0);
+        }
 
         card.append(form);
         view.append(card);

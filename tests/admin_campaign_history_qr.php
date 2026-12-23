@@ -4,11 +4,13 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Controllers\AdminCampaignController;
+use App\Controllers\AdminScreenNameController;
 use App\Core\AdminCampaignRepository;
 use App\Core\AdminCampaignService;
 use App\Core\AdminHistoryReadRepository;
 use App\Core\AdminAccessService;
 use App\Core\AdminRepository;
+use App\Core\AdminScreenNameRepository;
 use App\Core\AdminSession;
 use App\Core\CampaignBatchRepository;
 use App\Core\CampaignRepository;
@@ -245,6 +247,28 @@ try {
     adminCampaignAssert($controller->index(adminCampaignRequest('GET', '/admin/campaigns', ['campaign_id' => (string) $campaignB]))->status === 404, 'Cross-school campaign was accepted.');
     adminCampaignAssert($controller->reset(adminCampaignRequest('POST', '/admin/campaigns/' . $campaignA . '/batches/reset'), (string) $campaignA)->status === 403, 'Reset without CSRF was accepted.');
     adminCampaignAssert($controller->reset(adminCampaignRequest('POST', '/admin/campaigns/' . $campaignA . '/batches/reset', [], ['csrf_token' => $csrf, 'confirmation' => 'NO']), (string) $campaignA)->status === 422, 'Reset without explicit confirmation was accepted.');
+
+    $screenNames = new AdminScreenNameController($config, $session, new AdminScreenNameRepository($database));
+    $connection->exec("INSERT INTO participants (school_id, public_uuid, full_name, marketing_consent, created_at, updated_at) VALUES ({$schoolB}, '36363636-3636-4363-8363-363636363636', 'Foreign Name', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP())");
+    $foreignParticipant = (int) $connection->lastInsertId();
+    $shownName = static function () use ($router): string {
+        $monitor = json_decode($router->dispatch(new Request('GET', '/api/public/monitor/campaign-a'))->body, true, 512, JSON_THROW_ON_ERROR);
+
+        return $monitor['monitor']['recent_activity'][0]['participant_name'];
+    };
+    $hide = static fn (int $participantId, array $form): int => $screenNames->update(
+        adminCampaignRequest('POST', '/admin/screen-names/' . $participantId, [], $form),
+        (string) $participantId,
+    )->status;
+    $listed = $screenNames->index(adminCampaignRequest('GET', '/admin/screen-names'))->body;
+    adminCampaignAssert(str_contains($listed, 'Privacy Participant') && str_contains($listed, 'Di layar: Privacy P.') && !str_contains($listed, 'Foreign Name'), 'Screen name list is wrong or crosses schools.');
+    adminCampaignAssert($shownName() === 'Privacy P.', 'Monitor fixture name is unexpected.');
+    adminCampaignAssert($hide($participantA, ['hidden' => '1']) === 403 && $shownName() === 'Privacy P.', 'Hiding a name without CSRF was accepted.');
+    adminCampaignAssert($hide($participantA, ['csrf_token' => $csrf]) === 403, 'Hiding a name without a choice was accepted.');
+    adminCampaignAssert($hide($foreignParticipant, ['csrf_token' => $csrf, 'hidden' => '1']) === 404 && (int) $connection->query('SELECT name_hidden FROM participants WHERE id = ' . $foreignParticipant)->fetchColumn() === 0, 'A name from another school was hidden.');
+    adminCampaignAssert($hide($participantA, ['csrf_token' => $csrf, 'hidden' => '1']) === 302 && $shownName() === 'Peserta', 'Hidden name still reached the monitor.');
+    adminCampaignAssert((string) $connection->query('SELECT full_name FROM participants WHERE id = ' . $participantA)->fetchColumn() === 'Privacy Participant', 'Hiding a name changed the stored name.');
+    adminCampaignAssert($hide($participantA, ['csrf_token' => $csrf, 'hidden' => '0']) === 302 && $shownName() === 'Privacy P.', 'Name could not be shown again.');
 
     $reset = $controller->reset(adminCampaignRequest('POST', '/admin/campaigns/' . $campaignA . '/batches/reset', [], ['csrf_token' => $csrf, 'confirmation' => 'RESET']), (string) $campaignA);
     adminCampaignAssert($reset->status === 302, 'Authorized batch reset failed.');

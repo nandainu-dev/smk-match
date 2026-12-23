@@ -13,6 +13,7 @@ use App\Controllers\AdminAnalyticsController;
 use App\Controllers\AdminCampaignController;
 use App\Controllers\AdminProgramMediaController;
 use App\Controllers\AdminQuizController;
+use App\Controllers\AdminScreenNameController;
 use App\Core\AdminAccessService;
 use App\Core\AdminAnalyticsService;
 use App\Core\AdminCampaignRepository;
@@ -24,6 +25,7 @@ use App\Core\AnalyticsReadRepository;
 use App\Core\AdminProgramMediaRepository;
 use App\Core\AdminQuizRepository;
 use App\Core\AdminRepository;
+use App\Core\AdminScreenNameRepository;
 use App\Core\AdminSession;
 use App\Core\AttemptRepository;
 use App\Core\AttemptResponseRepository;
@@ -222,6 +224,8 @@ return static function (Config $config): Router {
         ),
     );
 
+    $adminScreenNames = new AdminScreenNameController($config, $adminSessions, new AdminScreenNameRepository($database));
+
     $router->get('/', static fn (Request $request): Response => $participantQuiz->index());
     $router->get('/result', static fn (Request $request): Response => $participantResult->preview('error'));
     $router->get('/result/dkv', static fn (Request $request): Response => $participantResult->preview('dkv'));
@@ -267,6 +271,11 @@ return static function (Config $config): Router {
     $router->get('/admin/campaigns', static fn (Request $request): Response => $adminCampaigns->index($request));
     $router->get('/admin/history', static fn (Request $request): Response => $adminCampaigns->history($request));
     $router->get('/admin/history/export', static fn (Request $request): Response => $adminCampaigns->export($request));
+    $router->get('/admin/screen-names', static fn (Request $request): Response => $adminScreenNames->index($request));
+    $router->postPattern(
+        '/admin/screen-names/{participantId}',
+        static fn (Request $request, array $parameters): Response => $adminScreenNames->update($request, $parameters['participantId']),
+    );
     $router->get('/admin/analytics', static fn (Request $request): Response => $adminAnalytics->index($request));
     $router->postPattern(
         '/admin/login',

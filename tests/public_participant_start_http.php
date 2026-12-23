@@ -172,6 +172,15 @@ try {
     $wrongType = $router->dispatch(new Request('POST', '/api/public/start/http-start', ['Content-Type' => 'text/plain', 'Idempotency-Key' => '84000000-0000-4000-8000-000000000005'], json_encode($payload, JSON_THROW_ON_ERROR)));
     $wrongField = $router->dispatch(publicStartRequest('http-start', '84000000-0000-4000-8000-000000000006', ['full_name' => [], 'marketing_consent' => 'false']));
     $arrayRoot = $router->dispatch(new Request('POST', '/api/public/start/http-start', ['Content-Type' => 'application/json', 'Idempotency-Key' => '84000000-0000-4000-8000-000000000013'], '[]'));
+    foreach (['K0nt0l' => 'invalid_name', 'Budi 🖕' => 'invalid_name', 'Kon tol' => 'name_not_allowed', 'Anjiiing Kamu' => 'name_not_allowed'] as $rudeName => $error) {
+        $before = publicStartCount($connection, 'participants');
+        $rejected = $router->dispatch(publicStartRequest('http-start', '84000000-0000-4000-8000-000000000099', [...$payload, 'full_name' => $rudeName]));
+        publicStartAssert($rejected->status === 422 && json_decode($rejected->body, true)['error'] === $error && publicStartCount($connection, 'participants') === $before, 'Unsuitable participant name was accepted.');
+    }
+    foreach (['origin_school' => 'school_not_allowed', 'class_name' => 'class_not_allowed'] as $field => $error) {
+        $rejected = $router->dispatch(publicStartRequest('http-start', '84000000-0000-4000-8000-000000000099', [...$payload, $field => 'SMP Anjing']));
+        publicStartAssert($rejected->status === 422 && json_decode($rejected->body, true)['error'] === $error, 'Rude school or class was accepted.');
+    }
     $missingPhone = $router->dispatch(publicStartRequest('http-start', '84000000-0000-4000-8000-000000000014', ['full_name' => 'No Phone', 'marketing_consent' => false]));
     $invalidPrefix = $router->dispatch(publicStartRequest('http-start', '84000000-0000-4000-8000-000000000015', ['full_name' => 'Bad Prefix', 'phone' => '07123456789', 'marketing_consent' => false]));
     $obviousSequence = $router->dispatch(publicStartRequest('http-start', '84000000-0000-4000-8000-000000000016', ['full_name' => 'Bad Sequence', 'phone' => '08123456789', 'marketing_consent' => false]));

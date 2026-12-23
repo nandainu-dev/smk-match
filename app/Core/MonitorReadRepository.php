@@ -261,7 +261,7 @@ final class MonitorReadRepository
         $statement = $this->connection()->prepare(
             'SELECT r.id AS result_id,
                     a.submitted_at,
-                    p.full_name AS participant_name,
+                    CASE WHEN p.name_hidden = 1 THEN \'Peserta\' ELSE p.full_name END AS participant_name,
                     r.is_tie,
                     r.dominant_program_id
              FROM attempts AS a

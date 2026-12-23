@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\ParticipantNameFilter;
 use App\Core\ParticipantStartService;
 use App\Core\Request;
 use App\Core\Response;
@@ -42,6 +43,18 @@ final class PublicParticipantStartController
             return $this->error('invalid_json', 400);
         } catch (\InvalidArgumentException) {
             return $this->error('invalid_request', 422);
+        }
+
+        if (!ParticipantNameFilter::isWellFormed($payload['full_name'])) {
+            return $this->error('invalid_name', 422);
+        }
+        if (ParticipantNameFilter::isOffensive($payload['full_name'])) {
+            return $this->error('name_not_allowed', 422);
+        }
+        foreach (['origin_school' => 'school_not_allowed', 'class_name' => 'class_not_allowed'] as $field => $error) {
+            if ($payload[$field] !== null && ParticipantNameFilter::containsRudeWord($payload[$field])) {
+                return $this->error($error, 422);
+            }
         }
 
         try {

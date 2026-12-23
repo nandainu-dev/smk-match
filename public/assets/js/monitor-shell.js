@@ -466,7 +466,6 @@
     function createActivityRow(event) {
         const row = element("li", "monitor-result");
         const programs = eventPrograms(event);
-        const name = typeof event.participant_name === "string" ? event.participant_name : "Peserta";
         const avatar = element("span", "monitor-result__avatar");
         const copy = element("span", "monitor-result__copy");
         const tags = element("span", "monitor-result__programs");
@@ -474,7 +473,6 @@
 
         row.dataset.resultId = String(event.result_id);
         row.style.setProperty("--event-color", color);
-        row.setAttribute("aria-label", `${name}, ${activityMessage(event)}`);
         avatar.setAttribute("aria-hidden", "true");
         programs.slice(0, 1).forEach((program) => {
             const path = localPresentationImagePath(program?.mascot_path);
@@ -486,7 +484,7 @@
             }
         });
         copy.append(
-            element("strong", "monitor-result__name", name),
+            element("strong", "monitor-result__name"),
             element("span", "monitor-result__time"),
         );
         programs.forEach((program) => {
@@ -501,6 +499,9 @@
 
     function updateActivityRow(row, event) {
         const isNew = Number(event.newUntil) > Date.now();
+        const name = typeof event.participant_name === "string" ? event.participant_name : "Peserta";
+        setText(row.querySelector(".monitor-result__name"), name);
+        row.setAttribute("aria-label", `${name}, ${activityMessage(event)}`);
         row.classList.toggle("is-new", isNew);
         setText(row.querySelector(".monitor-result__time"), isNew ? "Baru selesai!" : relativeTime(event.submitted_at));
     }
@@ -687,6 +688,15 @@
         const receivedIds = new Set(valid.map((event) => event.result_id));
         const fresh = valid.filter((event) => !state.knownResultIds.has(event.result_id)).sort(eventSortOrder).reverse();
         fresh.forEach((event) => state.knownResultIds.add(event.result_id));
+
+        // Staff can hide a name after it is on screen.
+        const names = new Map(valid.map((event) => [event.result_id, event.participant_name]));
+        [...state.visibleEvents.values(), ...state.revealQueue].forEach((event) => {
+            if (names.has(event.result_id)) {
+                event.participant_name = names.get(event.result_id);
+            }
+        });
+        refreshActivityRows();
 
         let removed = false;
         state.visibleEvents.forEach((_event, resultId) => {

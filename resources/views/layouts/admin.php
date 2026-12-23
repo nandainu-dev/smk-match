@@ -70,6 +70,7 @@
             <nav class="admin-nav" aria-label="Menu utama">
                 <a class="<?= ($adminActiveNav ?? 'quiz') === 'quiz' ? 'is-active' : '' ?>" href="/admin/quizzes">Quiz</a>
                 <a class="<?= ($adminActiveNav ?? '') === 'campaigns' ? 'is-active' : '' ?>" href="/admin/campaigns">Kampanye</a>
+                <a class="<?= ($adminActiveNav ?? '') === 'screen-names' ? 'is-active' : '' ?>" href="/admin/screen-names">Nama di layar</a>
                 <a class="<?= ($adminActiveNav ?? '') === 'history' ? 'is-active' : '' ?>" href="/admin/history">Riwayat</a>
                 <a class="<?= ($adminActiveNav ?? '') === 'analytics' ? 'is-active' : '' ?>" href="/admin/analytics">Analitik</a>
                 <a class="<?= ($adminActiveNav ?? '') === 'media' ? 'is-active' : '' ?>" href="/admin/program-media">Media program</a>

@@ -18,3 +18,9 @@ Desktop-first screens allow non-technical staff to manage school profile, appear
 - Program colours come from the result snapshot. A program without a stored colour gets the same fallback colour as on the monitor.
 - Shared links lead to the quiz (`/play/{alias}`). The result page itself only opens in the browser of the participant.
 - Social apps show `public/assets/social/quiz-preview.jpg` for quiz links.
+
+## Names on the public screen
+
+- The quiz form accepts letters and name punctuation only, and rejects words from `resources/moderation/blocked-names.php`. The filter undoes common spelling tricks. School and class are checked against the strictest words only.
+- The monitor shows "Peserta" for a stored name that contains a blocked word, and for a name that staff hid under Admin > Nama di layar. The result still counts.
+- The filter cannot recognise the name of a real person used as a joke. During an event, someone should watch Nama di layar on a phone.
