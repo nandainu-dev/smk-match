@@ -150,7 +150,8 @@ try {
 
     $repository = new AdminRepository($database);
     $access = new AdminAccessService($repository);
-    $now = 1_800_000_000;
+    // Must stay in the past: throttle cleanup compares it with real file times.
+    $now = 1_700_000_000;
     $clock = static function () use (&$now): int {
         return $now;
     };

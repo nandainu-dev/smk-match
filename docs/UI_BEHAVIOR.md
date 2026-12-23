@@ -6,7 +6,7 @@ The quiz is mobile-first at a 390×844 reference viewport. It collects identity 
 
 ## Live monitor
 
-At 1920×1080, rotate exactly four main slides: overall, DKV, MPLB, and PM. Retain a fixed right sidebar on every slide with QR and compact activity feed. Poll lightweight statistics and latest activity endpoints. New entries animate upward from the bottom; oldest leaves at top; newest may briefly highlight. Example entry: “Halo, Anggita P. Anda Cocok di Jurusan DKV.” The public monitor endpoint only returns the shortened name. It is a compact entry, never a full-screen popup.
+Sizes scale with the screen, from 720p to 4K. At 1920×1080, rotate exactly four main slides: overall, DKV, MPLB, and PM. Retain a fixed right sidebar on every slide with QR and compact activity feed. Poll lightweight statistics and latest activity endpoints. New entries animate upward from the bottom; oldest leaves at top; the newest is highlighted with a short confetti burst, and results that arrive together appear one by one. Polling must recover by itself after a failed or stalled request. Example entry: “Halo, Anggita P. Anda Cocok di Jurusan DKV.” The public monitor endpoint only returns the shortened name. It is a compact entry, never a full-screen popup.
 
 ## Admin
 

@@ -139,9 +139,17 @@ try {
     foreach (['XMLHttpRequest', 'WebSocket', 'EventSource', 'query.set("afterResultId"', 'query.set("after_result_id"'] as $forbidden) {
         publicMonitorPageAssert(!str_contains($script, $forbidden), 'Monitor shell contains forbidden live-data behavior: ' . $forbidden);
     }
-    foreach (['POLLING_INTERVAL_MS = 2000', 'REQUEST_TIMEOUT_MS = 8000', 'SLIDE_DURATION_MS = 12000', 'DISPLAY_EVENT_LIMIT = 5', 'scheduleActivityRotation', 'window.fetch', 'requestInFlight', 'knownResultIds', 'reconciliationAfterResultId', 'next_page_after_result_id', 'has_more', 'VISIBLE_EVENT_LIMIT = 20', 'clearBatchState', 'state.activeBatchId !== batchId', 'state.knownResultIds.size === completedCount(monitor)', 'reconciliationIsNeeded(reconciliationMonitor)', 'state.reconciliationAfterResultId = 0', 'scheduleSlideRotation', 'visibilitychange', 'prefers-reduced-motion: reduce', 'selectSlide', 'renderOverview', 'renderProgramSlide', 'dataset.monitorProgramSlot', 'programs.length === 3', 'data-program-indicator', 'activityMessage', 'beberapa jurusan setara', 'SmkMatchQrSvg.render', 'monitor_image_path', 'data-program-monitor-image', 'data-monitor-footer'] as $required) {
+    foreach (['POLLING_INTERVAL_MS = 2000', 'REQUEST_TIMEOUT_MS = 8000', 'SLIDE_DURATION_MS = 12000', 'DISPLAY_EVENT_LIMIT = 5', 'scheduleActivityRotation', 'window.fetch', 'requestInFlight', 'knownResultIds', 'reconciliationAfterResultId', 'next_page_after_result_id', 'has_more', 'VISIBLE_EVENT_LIMIT = 20', 'clearBatchState', 'state.activeBatchId !== batchId', 'state.knownResultIds.size < completedCount(monitor)', 'state.reconciledCount !== completedCount(monitor)', 'state.reconciliationAfterResultId = 0', 'scheduleSlideRotation', 'visibilitychange', 'prefers-reduced-motion: reduce', 'selectSlide', 'renderOverview', 'renderProgramSlide', 'dataset.monitorProgramSlot', 'programs.length === 3', 'WATCHDOG_INTERVAL_MS', 'restartPolling', 'revealNextEvent', 'activityMessage', 'beberapa jurusan setara', 'SmkMatchQrSvg.render', 'monitor_image_path', 'find("monitor-image")', 'data-monitor-footer'] as $required) {
         publicMonitorPageAssert(str_contains($script, $required), 'Monitor shell reconciliation behavior is missing: ' . $required);
     }
+
+    // One failed or stalled request must never stop live results until a reload.
+    publicMonitorPageAssert(
+        preg_match('/async function reconcile\(run\).*?finally \{.*?state\.reconciliationActive = false;.*?\n    \}\n/s', $script) === 1
+            && preg_match('/async function requestSnapshot.*?await response\.json\(\).*?finally \{\s*window\.clearTimeout\(timeout\)/s', $script) === 1
+            && preg_match('/async function poll\(\).*?finally \{.*?schedulePoll\(retryDelay\(\)\)/s', $script) === 1,
+        'Monitor polling cannot recover from a failed or stalled request.',
+    );
 
     echo "Public monitor page tests passed.\n";
 } finally {
