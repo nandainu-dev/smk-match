@@ -87,7 +87,7 @@ function publicMonitorFixture(PDO $connection): array
 /** @param array{school_id:int,campaign_id:int,batch_id:int,version_id:int,program_ids:array<string,int>} $fixture */
 function publicMonitorResult(PDO $connection, array $fixture, int $number): void
 {
-    $connection->exec("INSERT INTO participants (school_id,public_uuid,full_name,origin_school,class_name,phone,marketing_consent,marketing_consent_at,created_at,updated_at) VALUES ({$fixture['school_id']},'a2300000-0000-4000-8000-" . sprintf('%012d', $number) . "','Monitor Student {$number}','Private Origin','Class Secret','0812345',1,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())");
+    $connection->exec("INSERT INTO participants (school_id,public_uuid,full_name,origin_school,class_name,phone,marketing_consent,marketing_consent_at,created_at,updated_at) VALUES ({$fixture['school_id']},'a2300000-0000-4000-8000-" . sprintf('%012d', $number) . "','Monitor Student Surname','Private Origin','Class Secret','0812345',1,UTC_TIMESTAMP(),UTC_TIMESTAMP(),UTC_TIMESTAMP())");
     $participantId = (int) $connection->lastInsertId();
     $submittedAt = sprintf('2026-10-01 08:%02d:00', $number);
     $attempt = $connection->prepare('INSERT INTO attempts (participant_id,campaign_id,campaign_batch_id,quiz_version_id,visitor_uuid,attempt_uuid,source,status,submitted_at,created_at) VALUES (:participant,:campaign,:batch,:version,:visitor,:attempt,:source,:status,:submitted,UTC_TIMESTAMP())');
@@ -177,6 +177,7 @@ try {
     $response = $router->dispatch(new Request('GET', '/api/public/monitor/monitor-http'));
     $payload = json_decode($response->body, true, 512, JSON_THROW_ON_ERROR);
     publicMonitorAssert($response->status === 200 && $payload['ok'] === true && count($payload['monitor']['recent_activity']) === 20, 'Default monitor response is invalid.');
+    publicMonitorAssert(!str_contains($response->body, 'Monitor Student') && $payload['monitor']['recent_activity'][0]['participant_name'] === 'Monitor S.', 'Monitor response exposes full participant names.');
     publicMonitorAssert(($payload['monitor']['programs'][0]['monitor_image_path'] ?? null) === '/uploads/programs/alpha-monitor.png', 'Monitor response must expose only the version-snapshotted monitor image role.');
     publicMonitorAssert(($payload['monitor']['footer'] ?? null) === ['footer_logo_path' => '/uploads/programs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', 'footer_text' => 'Footer monitor publik'], 'Monitor response must expose the school-scoped footer identity.');
     publicMonitorAssert(!array_key_exists('result_image_path', $payload['monitor']['programs'][0]) && !array_key_exists('share_image_path', $payload['monitor']['programs'][0]), 'Monitor response must not cross-expose result or share media roles.');

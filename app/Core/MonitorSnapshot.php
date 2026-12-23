@@ -126,6 +126,28 @@ final class MonitorSnapshot
         ];
     }
 
+    /**
+     * The monitor endpoint needs no login, so full names never leave the server.
+     * "Anggita Putri Pratiwi" becomes "Anggita P."; "M. Rizky Pratama" becomes "M. Rizky P.".
+     */
+    private static function publicName(string $fullName): string
+    {
+        $words = preg_split('/\s+/u', $fullName, -1, PREG_SPLIT_NO_EMPTY);
+        if ($words === false || $words === []) {
+            return 'Peserta';
+        }
+
+        $shown = [array_shift($words)];
+        if ($words !== [] && preg_match('/\A\p{L}{1,2}\.?\z/u', $shown[0]) === 1) {
+            $shown[] = array_shift($words);
+        }
+        if ($words !== [] && preg_match('/\p{L}/u', $words[count($words) - 1], $initial) === 1) {
+            $shown[] = mb_strtoupper($initial[0], 'UTF-8') . '.';
+        }
+
+        return implode(' ', $shown);
+    }
+
     /** @param array<string, mixed> $event @return array<string, mixed> */
     private static function publicEvent(array $event): array
     {
@@ -168,7 +190,7 @@ final class MonitorSnapshot
 
         return [
             'result_id' => self::positiveInt($event, 'result_id'),
-            'participant_name' => self::string($event, 'participant_name'),
+            'participant_name' => self::publicName(self::string($event, 'participant_name')),
             'submitted_at' => self::string($event, 'submitted_at'),
             'outcome' => $outcome,
             'ranking' => array_map(static function (mixed $row): array {

@@ -31,7 +31,7 @@ ob_start();
         <?php else: ?>
             <div class="admin-table-wrap">
                 <table class="admin-history-table">
-                    <thead><tr><th scope="col">No</th><th scope="col">Tanggal</th><th scope="col">Nama Peserta</th><th scope="col">Smp Dwiguna</th><th scope="col">Kelas</th><th scope="col">Nomor Telepon</th><th scope="col">Jurusan</th></tr></thead>
+                    <thead><tr><th scope="col">No</th><th scope="col">Tanggal</th><th scope="col">Nama Peserta</th><th scope="col">Asal Sekolah</th><th scope="col">Kelas</th><th scope="col">Nomor Telepon</th><th scope="col">Jurusan</th></tr></thead>
                     <tbody>
                         <?php foreach ($rows as $index => $row): ?>
                             <?php

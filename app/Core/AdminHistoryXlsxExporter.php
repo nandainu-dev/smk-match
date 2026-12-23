@@ -25,7 +25,7 @@ final class AdminHistoryXlsxExporter
                 'No',
                 'Tanggal',
                 'Nama Peserta',
-                'Smp Dwiguna',
+                'Asal Sekolah',
                 'Kelas',
                 'Nomor Telepon',
                 'Jurusan',
