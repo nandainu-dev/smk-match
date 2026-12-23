@@ -157,7 +157,7 @@ try {
     $routes = require SMK_MATCH_ROOT . '/routes/web.php';
     $router = $routes($config);
     $attemptUuid = 'a1200000-0000-4000-8000-000000000001';
-    $start = $router->dispatch(r11JsonRequest('POST', '/api/public/start/r11-submit', ['full_name' => 'R11 Participant', 'origin_school' => null, 'class_name' => null, 'phone' => null, 'marketing_consent' => false], [], ['Idempotency-Key' => $attemptUuid]));
+    $start = $router->dispatch(r11JsonRequest('POST', '/api/public/start/r11-submit', ['full_name' => 'R11 Participant', 'origin_school' => null, 'class_name' => null, 'phone' => '081200000001', 'marketing_consent' => false], [], ['Idempotency-Key' => $attemptUuid]));
     $startPayload = json_decode($start->body, true, 512, JSON_THROW_ON_ERROR);
     $visitorUuid = r11VisitorUuid((string) ($start->headers['Set-Cookie'] ?? ''));
     r11Assert($start->status === 201 && $startPayload === ['ok' => true, 'attempt_uuid' => $attemptUuid, 'status' => 'started', 'already_started' => false] && preg_match('/^[0-9a-f-]{36}$/i', $visitorUuid) === 1, 'R7 start flow did not create a public attempt.');

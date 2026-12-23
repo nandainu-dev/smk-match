@@ -303,7 +303,7 @@ try {
         'full_name' => 'Route Regression Participant',
         'origin_school' => null,
         'class_name' => null,
-        'phone' => null,
+        'phone' => '081200000001',
         'marketing_consent' => false,
     ], JSON_THROW_ON_ERROR);
     $startUuid = '93000000-0000-4000-8000-000000000003';

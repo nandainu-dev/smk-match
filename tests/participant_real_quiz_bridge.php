@@ -71,13 +71,25 @@ try {
     realQuizMigrations($connection);
     $connection->exec("INSERT INTO schools (public_uuid, name, created_at, updated_at) VALUES ('95000000-0000-4000-8000-000000000001', 'Real Entry School', UTC_TIMESTAMP(), UTC_TIMESTAMP())");
     $schoolId = (int) $connection->lastInsertId();
+    $programIds = [];
     foreach (['ALPHA', 'BETA', 'GAMMA'] as $code) {
         $connection->prepare('INSERT INTO programs (school_id, name, short_name, created_at, updated_at) VALUES (:school_id, :name, :code, UTC_TIMESTAMP(), UTC_TIMESTAMP())')->execute(['school_id' => $schoolId, 'name' => 'Program ' . $code, 'code' => $code]);
+        $programIds[] = (int) $connection->lastInsertId();
     }
     $connection->exec("INSERT INTO quizzes (school_id, name, created_at, updated_at) VALUES ({$schoolId}, 'Real Entry Quiz', UTC_TIMESTAMP(), UTC_TIMESTAMP())");
     $quizId = (int) $connection->lastInsertId();
     $connection->prepare("INSERT INTO quiz_versions (quiz_id, version_number, status, name, published_at, created_at) VALUES (:quiz_id, 1, 'published', 'Real Entry Version', UTC_TIMESTAMP(), UTC_TIMESTAMP())")->execute(['quiz_id' => $quizId]);
     $versionId = (int) $connection->lastInsertId();
+    foreach ($programIds as $programId) {
+        $connection->prepare('INSERT INTO quiz_version_programs (quiz_version_id, program_id, created_at) VALUES (:version_id, :program_id, UTC_TIMESTAMP())')->execute(['version_id' => $versionId, 'program_id' => $programId]);
+        $connection->prepare("INSERT INTO quiz_version_program_presentations (quiz_version_program_id, program_code_snapshot, program_name_snapshot, snapshot_provenance, created_at, updated_at) SELECT :membership_id, short_name, name, 'version_snapshot', UTC_TIMESTAMP(), UTC_TIMESTAMP() FROM programs WHERE id = :program_id")->execute(['membership_id' => (int) $connection->lastInsertId(), 'program_id' => $programId]);
+    }
+    $connection->prepare("INSERT INTO questions (quiz_version_id, prompt, sort_order, created_at, updated_at) VALUES (:version_id, 'Private prompt', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())")->execute(['version_id' => $versionId]);
+    $questionId = (int) $connection->lastInsertId();
+    foreach ([1, 2] as $order) {
+        $connection->prepare("INSERT INTO question_options (question_id, option_text, sort_order, created_at) VALUES (:question_id, 'Private option', :sort_order, UTC_TIMESTAMP())")->execute(['question_id' => $questionId, 'sort_order' => $order]);
+        $connection->prepare('INSERT INTO option_weights (question_option_id, program_id, weight, created_at) VALUES (:option_id, :program_id, 1, UTC_TIMESTAMP())')->execute(['option_id' => (int) $connection->lastInsertId(), 'program_id' => $programIds[$order - 1]]);
+    }
     $connection->prepare("INSERT INTO campaigns (school_id, quiz_id, quiz_version_id, name, status, created_at, updated_at) VALUES (:school_id, :quiz_id, :version_id, 'Real Entry Campaign', 'active', UTC_TIMESTAMP(), UTC_TIMESTAMP())")->execute(['school_id' => $schoolId, 'quiz_id' => $quizId, 'version_id' => $versionId]);
     $campaignId = (int) $connection->lastInsertId();
     $connection->prepare("INSERT INTO campaign_batches (campaign_id, batch_number, quiz_version_id, label, status, active_marker, started_at, created_at, updated_at) VALUES (:campaign_id, 1, :version_id, 'Entry', 'active', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP())")->execute(['campaign_id' => $campaignId, 'version_id' => $versionId]);
@@ -88,8 +100,8 @@ try {
     $before = realQuizCounts($connection);
     $response = $router->dispatch(new Request('GET', '/play/real-entry'));
     $unknown = $router->dispatch(new Request('GET', '/play/unknown-alias'));
-    realQuizAssert($response->status === 200 && str_contains($response->body, 'participant-quiz') && str_contains($response->body, '"mode":"real"') && str_contains($response->body, '"alias":"real-entry"'), 'Real participant entry is invalid.');
-    foreach (['questions', 'weights', 'campaign_id', 'campaign_batch_id', 'quiz_version_id', 'participant_id', 'school_id', 'full_name'] as $forbidden) {
+    realQuizAssert($response->status === 200 && str_contains($response->body, 'participant-quiz') && str_contains($response->body, '"mode":"real"') && str_contains($response->body, '"alias":"real-entry"') && str_contains($response->body, '"question_count":1'), 'Real participant entry is invalid.');
+    foreach (['Private prompt', 'Private option', 'questions', 'weights', 'campaign_id', 'campaign_batch_id', 'quiz_version_id', 'participant_id', 'school_id', 'full_name'] as $forbidden) {
         realQuizAssert(!str_contains($response->body, $forbidden), 'Real participant entry leaked ' . $forbidden . '.');
     }
     realQuizAssert($unknown->status === 404 && $before === realQuizCounts($connection), 'Real participant entry lookup mutated persistence or handled unknown alias unsafely.');
