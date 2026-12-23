@@ -198,7 +198,7 @@
         const batchTarget = shell.querySelector("[data-monitor-overview-batch]");
 
         if (batchTarget instanceof HTMLElement) {
-            batchTarget.textContent = "Scan QR di samping kanan, jawab 5 pertanyaan seru, dan temukan karakter jurusan SMK-mu!";
+            batchTarget.textContent = "Scan QR di samping kanan, jawab pertanyaan seru, dan temukan karakter jurusan SMK-mu!";
         }
 
         const countTargets = [

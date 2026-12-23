@@ -30,7 +30,7 @@ ob_start();
                             <p class="monitor-participant-counter"><strong data-monitor-completed-count>—</strong> peserta sudah bermain! 🎮</p>
                         </div>
                         <h1 id="monitor-overview-title">Jurusan apa yang <span>cocok</span> buat kamu?</h1>
-                        <p data-monitor-overview-batch>Scan QR di samping kanan, jawab 5 pertanyaan seru, dan temukan karakter jurusan SMK-mu!</p>
+                        <p data-monitor-overview-batch>Scan QR di samping kanan, jawab pertanyaan seru, dan temukan karakter jurusan SMK-mu!</p>
                         <section class="monitor-program-roster" aria-label="Program aktif">
                             <p>Temukan mascot SMK favoritmu 💎</p>
                             <div class="monitor-program-roster__items" data-monitor-program-roster></div>

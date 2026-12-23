@@ -90,6 +90,12 @@ try {
     publicMonitorPageAssert(!str_contains($response->body, 'monitor-navigation') && !str_contains($response->body, 'data-monitor-direction'), 'Monitor exposes manual slide navigation instead of the automatic presentation flow.');
     publicMonitorPageAssert(str_contains($response->body, '/assets/fonts/FredokaOne-Regular.ttf') === false, 'Font must be referenced by local stylesheet only.');
     publicMonitorPageAssert(str_contains($response->body, '/assets/css/monitor.css') && str_contains($response->body, '/assets/js/vendor/qrcode-generator.js') && str_contains($response->body, '/assets/js/monitor-shell.js'), 'Monitor shell local assets are missing.');
+    publicMonitorPageAssert(
+        preg_match('#/assets/css/monitor\.css\?v=[1-9][0-9]*"#', $response->body) === 1
+            && preg_match('#/assets/js/monitor-shell\.js\?v=[1-9][0-9]*"#', $response->body) === 1,
+        'Monitor assets are not versioned, so browsers can keep outdated files.',
+    );
+    publicMonitorPageAssert(preg_match('/[0-9]+ pertanyaan/', $response->body) === 0, 'Monitor hardcodes the question count.');
     publicMonitorPageAssert(str_contains($response->body, 'data-monitor-alias="monitor-page"'), 'Monitor alias was not safely rendered.');
     publicMonitorPageAssert(str_contains($response->body, 'Program ini tidak tersedia pada versi kuis aktif.'), 'Missing-program state is missing.');
     publicMonitorPageAssert(str_contains($response->body, 'data-monitor-qr-target=""') && str_contains($response->body, 'QR belum dibuat oleh admin.'), 'Monitor silently generated a QR target.');
@@ -128,6 +134,7 @@ try {
         'Fullscreen monitor presentation contract is missing.',
     );
     publicMonitorPageAssert(is_string($script), 'Monitor shell script could not be read.');
+    publicMonitorPageAssert(preg_match('/[0-9]+ pertanyaan/', $script) === 0, 'Monitor script hardcodes the question count.');
     publicMonitorPageAssert(is_string($qrVendor) && str_contains($qrVendor, 'SMK Match QR SVG encoder v1.0.0 (pinned') && str_contains($qrVendor, 'SPDX-License-Identifier: MIT') && str_contains($qrVendor, 'SmkMatchQrSvg'), 'Local QR encoder is not pinned and licensed.');
     foreach (['XMLHttpRequest', 'WebSocket', 'EventSource', 'query.set("afterResultId"', 'query.set("after_result_id"'] as $forbidden) {
         publicMonitorPageAssert(!str_contains($script, $forbidden), 'Monitor shell contains forbidden live-data behavior: ' . $forbidden);

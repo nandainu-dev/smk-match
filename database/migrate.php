@@ -23,17 +23,20 @@ foreach (glob(__DIR__ . '/migrations/*.sql') ?: [] as $file) {
     if ($sql === false) {
         throw new RuntimeException('Unable to read migration: ' . $migration);
     }
-    $pdo->beginTransaction();
+    // MySQL commits implicitly on every CREATE/ALTER, so a transaction cannot
+    // protect a migration. It is recorded only after all statements succeed.
     try {
         foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
             $pdo->exec($statement);
         }
         $statement = $pdo->prepare('INSERT INTO migrations (migration, applied_at) VALUES (:migration, UTC_TIMESTAMP())');
         $statement->execute(['migration' => $migration]);
-        $pdo->commit();
         echo "Applied {$migration}\n";
     } catch (Throwable $exception) {
-        $pdo->rollBack();
-        throw $exception;
+        throw new RuntimeException(
+            'Migration ' . $migration . ' failed and may be partly applied. Check the schema before running it again.',
+            0,
+            $exception,
+        );
     }
 }
